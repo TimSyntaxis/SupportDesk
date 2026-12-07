@@ -13,18 +13,18 @@ const submitted = ref(false)
     <form class="panel form-panel" @submit.prevent="submitted = true">
       <div class="field">
         <label for="login">Логин</label>
-        <input id="login" name="login" autocomplete="username" />
+        <input id="login" name="login" autocomplete="username" required />
       </div>
 
       <div class="field">
         <label for="password">Пароль</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" />
+        <input id="password" name="password" type="password" autocomplete="current-password" required />
       </div>
 
       <div class="form-actions">
         <button class="button primary" type="submit">Войти</button>
       </div>
-      <p v-if="submitted" class="form-notice" role="status">Форма работает в демонстрационном режиме.</p>
+      <p v-if="submitted" class="form-notice" role="status">Демонстрационная форма. Вход будет доступен после подключения API.</p>
     </form>
   </section>
 </template>

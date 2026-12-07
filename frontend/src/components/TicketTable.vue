@@ -1,16 +1,18 @@
 <script setup>
-import { stores } from '../stores.js'
+import { categories } from '../categories.js'
 
 defineProps({
   items: { type: Array, required: true },
 })
 
 const statusLabels = {
-  New: 'Новая',
-  InProgress: 'Публикуется',
-  Closed: 'Опубликовано',
-  Cancelled: 'Отменена',
+  New: 'Новое',
+  InProgress: 'В работе',
+  Closed: 'Закрыто',
+  Cancelled: 'Отменено',
 }
+
+const categoryNames = new Map(categories.map(({ id, name }) => [id, name]))
 </script>
 
 <template>
@@ -19,7 +21,7 @@ const statusLabels = {
       <tr>
         <th scope="col">Номер</th>
         <th scope="col">Заголовок</th>
-        <th scope="col">Магазин</th>
+        <th scope="col">Категория</th>
         <th scope="col">Статус</th>
       </tr>
     </thead>
@@ -28,8 +30,8 @@ const statusLabels = {
         <th scope="row" class="request-number">{{ item.number }}</th>
         <td>{{ item.title }}</td>
         <td>
-          <span class="store-name">{{ stores[item.storeId] }}</span>
-          <span class="store-id">ID {{ item.storeId }}</span>
+          <span class="category-name">{{ categoryNames.get(item.categoryId) }}</span>
+          <span class="category-id">ID {{ item.categoryId }}</span>
         </td>
         <td><span class="status" :class="`status-${item.status}`">{{ statusLabels[item.status] }}</span></td>
       </tr>

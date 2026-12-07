@@ -205,11 +205,11 @@ tbody tr:hover {
   white-space: nowrap;
 }
 
-.store-name, .status {
+.category-name, .status {
   white-space: nowrap;
 }
 
-.store-id {
+.category-id {
   display: block;
   margin-top: 0.15rem;
   color: var(--text-muted);
