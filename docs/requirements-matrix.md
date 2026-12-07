@@ -1,28 +1,26 @@
-# Матрица требований ReleaseDesk
+# ЛР2. Матрица требований SupportDesk
 
-Курс: Б1.В.ДЭ.01.02.02 · КГЭУ · 2026/2027 · ЛР2  
-Студент: Шафиков Тимур Фидаилевич · Группа: ТРИС-3-23
-
-Связывает требования и критерии из [ТЗ ЛР1](lab-01-requirements.md) с [моделью данных](data-model.md) и [API](api-contract.md).
+КГЭУ · Шафиков Тимур Фидаилевич · ТРИС-3-23
 
 ## Три обязательных критерия
 
 | Требование ЛР1 | Поле или сущность | Запрос | Критерий |
-|----------------|-------------------|--------|----------|
-| Менеджер проекта создаёт заявку на публикацию (ФТ-2, ФТ-3) | `Release`: `title`, `storeId` → `Store`, `description`; сервер ставит `number`, `status = New`, `createdByUserId` | `POST /api/releases` → `201` / `400` | 1. Создать |
-| Менеджер проекта назначает релиз-инженера (ФТ-4) | `Release.assigneeUserId` → `User` (роль `ReleaseEngineer`) | `PATCH /api/releases/{id}/assignee` → `200` / `409` | 2. Назначить |
-| Назначенный релиз-инженер переводит свою заявку в работу (ФТ-6, ФТ-9) | `Release.status`: `New` → `InProgress`; проверка `assigneeUserId` = вошедший пользователь | `PATCH /api/releases/{id}/status` → `200` / `403` | 3. В работу |
+|---|---|---|---|
+| ФТ-2, ФТ-3. Диспетчер регистрирует обращение | `Ticket.title`, `categoryId`, `description`, сервер формирует `id`, `number`, `createdByUserId`, `status = New` | `POST /api/tickets` → `201`, ошибки полей → `400` | 1. Создать |
+| ФТ-4. Диспетчер назначает специалиста | `Ticket.assigneeUserId` → `User` с ролью `SupportSpecialist`, `status` остаётся `New` | `PATCH /api/tickets/{id}/assignee` → `200` | 2. Назначить |
+| ФТ-6. Назначенный специалист берёт обращение в работу | `Ticket.status`: `New` → `InProgress`, `assigneeUserId` совпадает с текущим пользователем | `PATCH /api/tickets/{id}/status` → `200`; другой специалист → `403` | 3. Взять в работу |
 
-## Остальные функциональные требования
+## Остальные функции
 
-| Требование ЛР1 | Поле или сущность | Запрос |
-|----------------|-------------------|--------|
-| ФТ-1. Вход по логину и паролю | `User.login`, `User.passwordHash`, `User.role` | появится в ЛР11 (вход и доступ) |
-| ФТ-5. Релиз-инженер видит свои заявки, фильтр по статусу | `Release.assigneeUserId`, `Release.status` | `GET /api/releases` (фильтр на клиенте) |
-| ФТ-7. Релиз-инженер переводит заявку в «Опубликовано» | `Release.status`: `InProgress` → `Closed` | `PATCH /api/releases/{id}/status` |
-| ФТ-8. Отмена заявки | `Release.status` → `Cancelled` | `PATCH /api/releases/{id}/status` |
-| ФТ-10. Конечные статусы не меняются | `Release.status` ∈ {`Closed`, `Cancelled`} | `PATCH …/assignee` и `PATCH …/status` → `409` |
-| ФТ-11. Сводка руководителя | `Release.status`, `storeId`, `assigneeUserId` | `GET /api/releases` (подсчёт по статусам) |
-| Выбор магазина в форме | `Store.id`, `Store.name` | `GET /api/stores` |
-| НФТ-1. Данные после перезапуска | таблицы `releases`, `stores`, `users` в PostgreSQL | — |
-| НФТ-3. Права проверяет сервер | `User.role`, `Release.assigneeUserId` | `403` на `PATCH` в обход интерфейса |
+| Требование | Поле или сущность | Запрос и проверяемый результат |
+|---|---|---|
+| ФТ-1. Вход и права | `User.login`, `passwordHash`, `role` | `POST /api/session` → профиль и cookie при успешном входе |
+| ФТ-5. Журнал и фильтр | `Ticket.assigneeUserId`, `status` | `GET /api/tickets?status=InProgress` → доступные пользователю обращения в работе |
+| ФТ-7. Первый ответ | `Ticket.firstResponseAt`, `createdAt` | `PUT /api/tickets/{id}/first-response` → серверная отметка первого ответа |
+| ФТ-8, ФТ-9. Закрытие и отмена | `Ticket.status`, `firstResponseAt` | `PATCH /api/tickets/{id}/status` → конечный статус; повторный переход → `409` |
+| ФТ-10. Приоритет | `Ticket.priority` | `PATCH /api/tickets/{id}/priority` → `Normal` или `Urgent` |
+| ФТ-11. Сводка | `Ticket.status`, `User.role` | `GET /api/tickets` → данные для сводки руководителя по статусам |
+| ФТ-12, ФТ-13. Сравнение графиков | `Experiment`, `SlaRule`, `InputTicket`, `ShiftPlan`, `ShiftSlot`, `ServiceTrace` | `POST /api/experiments` → результаты, выделен допустимый график с минимальным фондом |
+| ФТ-14. История | `Experiment`, `ServiceTrace` | `GET /api/experiments`, `GET /api/experiments/{id}` → сохранённые прогоны и протокол |
+
+[Требования ЛР1](lab-01-requirements.md) · [Модель данных](data-model.md) · [Контракт API](api-contract.md)

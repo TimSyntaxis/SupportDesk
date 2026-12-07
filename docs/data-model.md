@@ -1,107 +1,80 @@
-# Модель данных ReleaseDesk
+# ЛР2. Модель данных SupportDesk
 
-Курс: Б1.В.ДЭ.01.02.02 · КГЭУ · 2026/2027 · ЛР2  
-Студент: Шафиков Тимур Фидаилевич · Группа: ТРИС-3-23
+КГЭУ · Шафиков Тимур Фидаилевич · ТРИС-3-23
 
-## Словарь проекта
+| Термин курса | Термин проекта |
+|---|---|
+| Ticket | Обращение (`Ticket`) |
+| Site | Категория обращения (`Category`) |
+| User | Пользователь системы (`User`) |
 
-Эти имена дальше используются в Vue, C# и SQL без замен.
-
-| Термин курса | Термин моей темы | Сущность в коде | Таблица в БД |
-|--------------|------------------|-----------------|--------------|
-| Ticket | заявка на публикацию релиза | `Release` | `releases` |
-| Site | магазин приложений | `Store` | `stores` |
-| User | пользователь: менеджер проекта / релиз-инженер / руководитель направления | `User` | `users` |
-| `siteId` | ссылка на магазин | `storeId` | `store_id` |
-| `/api/tickets` | путь API | `/api/releases` | — |
-
-## ER-диаграмма
+## Обращения
 
 ```mermaid
 erDiagram
-    STORE ||--o{ RELEASE : "в один магазин публикуется много релизов"
-    USER ||--o{ RELEASE : "менеджер создаёт много заявок"
-    USER |o--o{ RELEASE : "релиз-инженер назначен на много заявок (исполнителя может не быть)"
-
-    STORE {
+    CATEGORY ||--o{ TICKET : "группирует"
+    USER ||--o{ TICKET : "создаёт"
+    USER o|--o{ TICKET : "назначен на"
+    TICKET {
         int id PK
-        string name "Google Play, App Store, RuStore, AppGallery; уникально"
+        string number UK
+        string title
+        string description
+        int categoryId FK
+        string priority
+        string status
+        int createdByUserId FK
+        int assigneeUserId FK
+        timestamp createdAt
+        timestamp firstResponseAt
+    }
+    CATEGORY {
+        int id PK
+        string name UK
     }
     USER {
         int id PK
-        string login "уникальный логин"
-        string fullName "ФИО"
-        string role "Manager, ReleaseEngineer, Head"
-        string passwordHash "только хеш (НФТ-5)"
-    }
-    RELEASE {
-        int id PK "машинный ключ, выдаёт БД"
-        string number "REL-2026-0001, уникальный, выдаёт сервер"
-        string title "5–80 символов"
-        string description "10–500 символов"
-        string status "New, InProgress, Closed, Cancelled"
-        int storeId FK "→ STORE.id, обязательно"
-        int createdByUserId FK "→ USER.id, обязательно"
-        int assigneeUserId FK "→ USER.id, может быть NULL"
-        datetime createdAt "время создания"
+        string login UK
+        string displayName
+        string role
+        string passwordHash
     }
 ```
 
-## Сущности и поля
+Связи 1:N: у категории может быть много обращений, один диспетчер может создать много обращений, одного специалиста можно назначить на много обращений. Каждое обращение имеет ровно одну категорию и одного автора. У нового обращения исполнитель может отсутствовать.
 
-### Store — магазин приложений (справочник)
+| Таблица | Поля и ограничения |
+|---|---|
+| `categories` | `id` — положительный PK, `name` — уникальное название |
+| `users` | `id` — положительный PK, `login` — уникальный логин, `display_name` — отображаемое имя, `role` — `Dispatcher`, `SupportSpecialist` или `Supervisor`, `password_hash` — хеш |
+| `tickets` | `id` — положительный PK, `number` — уникальный номер, `title` — 5–80 символов, `description` — 10–500 символов, `category_id` — FK на `categories`, `created_by_user_id` — FK на `users`, `assignee_user_id` — необязательный FK на `users`, `priority` — `Normal` (по умолчанию) или `Urgent`, `status` — `New`, `InProgress`, `Closed`, `Cancelled`, `created_at` и необязательное `first_response_at` — `timestamptz` |
 
-| Поле | Тип | Ключ | Обязательно | Комментарий |
-|------|-----|------|-------------|-------------|
-| `id` | int | PK | да | машинный ключ |
-| `name` | text | — | да, уникально | «Google Play», «App Store», «RuStore», «AppGallery» |
+`id` используется в ссылках и запросах. Сервер формирует `number` из года регистрации (UTC) и идентификатора с минимальной шириной четыре цифры, например `SUP-2026-0018`. Сервер проверяет роли автора и исполнителя, допустимость переходов и наличие первого ответа при закрытии. Время первого ответа не может предшествовать времени регистрации.
 
-### User — пользователь
+**Проверка 3НФ.** Атрибуты обращения описывают конкретную запись и зависят от её ключа. Название категории хранится в `categories.name`, в обращении есть только `category_id`. Имена и роли пользователей хранятся в `users`, а время ожидания первого ответа рассчитывается из двух временных отметок. Изменение имени категории или специалиста требует изменения одной строки справочника.
 
-| Поле | Тип | Ключ | Обязательно | Комментарий |
-|------|-----|------|-------------|-------------|
-| `id` | int | PK | да | машинный ключ (не фамилия) |
-| `login` | text | — | да, уникально | логин для входа |
-| `fullName` | text | — | да | ФИО для отображения |
-| `role` | text | — | да | `Manager`, `ReleaseEngineer` или `Head` |
-| `passwordHash` | text | — | да | хеш пароля, сам пароль не хранится |
+## Планирование смен
 
-### Release — заявка на публикацию релиза (главный объект)
+Единица модельного времени — целая минута от начала эксперимента. Учебная запись входного потока хранится отдельно от фактического обращения. Для сравнения один и тот же снимок входных данных применяется ко всем графикам.
 
-| Поле | Тип | Ключ | Обязательно | Кто заполняет |
-|------|-----|------|-------------|---------------|
-| `id` | int | PK | да | БД |
-| `number` | text | — | да, уникально | сервер, формат `REL-<год>-<4 цифры>` |
-| `title` | text (5–80) | — | да | менеджер проекта |
-| `description` | text (10–500) | — | да | менеджер проекта |
-| `status` | text | — | да | сервер ставит `New`, дальше меняет релиз-инженер или менеджер (отмена) |
-| `storeId` | int | FK → `Store.id` | да | менеджер проекта (выбор из списка) |
-| `createdByUserId` | int | FK → `User.id` | да | сервер, по вошедшему пользователю |
-| `assigneeUserId` | int | FK → `User.id` | **нет** | менеджер проекта отдельным действием |
-| `createdAt` | timestamp | — | да | сервер |
+```mermaid
+erDiagram
+    USER ||--o{ EXPERIMENT : "запускает"
+    EXPERIMENT ||--|{ SLA_RULE : "задаёт"
+    EXPERIMENT ||--o{ INPUT_TICKET : "получает"
+    EXPERIMENT ||--|{ SHIFT_PLAN : "сравнивает"
+    SHIFT_PLAN ||--|{ SHIFT_SLOT : "содержит"
+    SHIFT_SLOT ||--o{ SERVICE_TRACE : "обслуживает"
+    INPUT_TICKET ||--o{ SERVICE_TRACE : "воспроизводится"
+```
 
-## Связи словами
+| Таблица | Ключи и данные |
+|---|---|
+| `experiments` | PK `id`, FK `created_by_user_id` → `users`, `name`, `period_minutes`, `created_at` |
+| `sla_rules` | PK (`experiment_id`, `priority`), FK `experiment_id` → `experiments`, `deadline_minutes`, `target_percent` (0–100) |
+| `input_tickets` | PK (`experiment_id`, `number`), FK (`experiment_id`, `priority`) → `sla_rules`, `arrival_minute`, `review_minutes` (от старта обработки до первого ответа), `duration_minutes` (общая занятость). Прибытие внутри горизонта, `0 < review_minutes <= duration_minutes`. |
+| `shift_plans` | PK (`experiment_id`, `plan_no`), FK `experiment_id` → `experiments`, `name` (уникально в эксперименте), `peak_queue` (измерено во время прогона) |
+| `shift_slots` | PK (`experiment_id`, `plan_no`, `slot_no`), FK (`experiment_id`, `plan_no`) → `shift_plans`, `start_minute`, `end_minute`. Интервал лежит в границах периода и имеет ненулевую длину. |
+| `service_traces` | PK (`experiment_id`, `plan_no`, `ticket_number`), FK (`experiment_id`, `ticket_number`) → `input_tickets`, FK (`experiment_id`, `plan_no`, `slot_no`) → `shift_slots`, `cycle_no`, `started_at_minute`, `replied_at_minute`, `finished_at_minute` |
 
-- Один магазин — много заявок на публикацию (1:N, `Release.storeId` → `Store.id`).
-- Один пользователь (менеджер проекта) создаёт много заявок (1:N, `Release.createdByUserId` → `User.id`).
-- Один пользователь (релиз-инженер) может быть назначен на много заявок (1:N, `Release.assigneeUserId` → `User.id`).
-- У новой заявки исполнитель может отсутствовать: `assigneeUserId` = `NULL`, пока менеджер его не назначил.
-
-## `id` и `number` — разные поля
-
-`id` — машинный первичный ключ, его используют внешние ключи и URL API (`/api/releases/17`). `number` — человеческий номер `REL-2026-0017`, который менеджер называет заказчику и в чате. Номер не используется как ключ и не приходит от клиента.
-
-## Статусы
-
-| Код в API и БД | Подпись на экране | Переход из | Кто переводит |
-|----------------|-------------------|------------|---------------|
-| `New` | Новая | — (ставит сервер при создании) | — |
-| `InProgress` | Публикуется | `New` | назначенный релиз-инженер |
-| `Closed` | Опубликовано | `InProgress` | назначенный релиз-инженер |
-| `Cancelled` | Отменена | `New` (менеджер) или `InProgress` (свой релиз-инженер) | менеджер / релиз-инженер |
-
-`Closed` и `Cancelled` — конечные: из них никуда не переходят. Отмена — это статус `Cancelled`, строка не удаляется.
-
-## Проверка 3НФ
-
-Название магазина хранится в сущности Store один раз. Release содержит только внешний ключ `storeId`. Если магазин переименуют (например, AppGallery сменит название), меняется одна строка в `stores`, а в заявках текст названия не дублируется. Так же ФИО менеджера и релиз-инженера хранится только в `users`, а в заявке лежат числа `createdByUserId` и `assigneeUserId`. Каждое неключевое поле Release зависит только от его `id`, и ни одно не выводится из другого неключевого поля, поэтому модель находится в 3НФ.
+Начатую работу можно завершить за пределами периода. `cycle_no` определяет, в каком повторе расписания назначен дежурный. Сервер проверяет непрерывное покрытие каждого графика на всём горизонте. Фонд времени выводится из интервалов смен, остальные показатели и рекомендация — из нормативов, входного потока и протокола. Максимальную очередь сохраняет сам расчёт. Название графика и параметры SLA хранятся по своим ключам один раз. Составные внешние ключи привязывают строки протокола, смены и обращения к одному эксперименту.
