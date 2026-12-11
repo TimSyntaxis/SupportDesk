@@ -17,13 +17,14 @@
 |---|---|
 | ЛР1. Анализ и требования | [Заявка на тему](docs/project-proposal.md), [техническое задание](docs/lab-01-requirements.md) |
 | ЛР2. Проектирование | [Архитектура](docs/architecture.md), [модель данных](docs/data-model.md), [контракт API](docs/api-contract.md), [матрица требований](docs/requirements-matrix.md) |
-| ЛР3. Каркас и три экрана | [Клиент Vue 3](frontend/), [порядок запуска](#запуск-клиента-лр3) |
+| ЛР3. Каркас и три экрана | [Клиент Vue 3](frontend/), [порядок запуска](#запуск-клиента) |
+| ЛР4. Компоненты и маршруты | [Маршруты Vue Router](frontend/src/router.js), [структура клиента](#компоненты-и-маршруты-лр4) |
 
 ## Граница проекта
 
 Диспетчер регистрирует обращения и назначает специалистов. Специалисты ведут назначенные им обращения и отмечают первый ответ. Руководитель сравнивает заданные варианты смен на одном учебном потоке по SLA и плановому фонду рабочего времени. Архитектура и контракт описывают полную систему.
 
-## Запуск клиента ЛР3
+## Запуск клиента
 
 Нужна LTS-версия Node.js 22.12 или новее. Из корня репозитория выполните:
 
@@ -43,4 +44,8 @@ npm run dev
 
 Новые записи хранятся в памяти до перезагрузки. Вход, назначение, смена статуса и расчёт графиков описаны в ТЗ и API для следующих этапов.
 
-Материалы курса: [ЛР1](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/01/method.md), [ЛР2](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/02/method.md), [ЛР3](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/03/method.md).
+## Компоненты и маршруты ЛР4
+
+`AppHeader` расположен в `App.vue` над `RouterView` и остаётся видимым при навигации. Страница журнала передаёт записи из `ticketsStore.js` в `TicketTable` через параметр `items`. Адреса `/`, `/new` и `/login` можно открывать напрямую. Для неизвестного адреса отображается страница «Страница не найдена» со ссылкой на журнал.
+
+Материалы курса: [ЛР1](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/01/method.md), [ЛР2](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/02/method.md), [ЛР3](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/03/method.md), [ЛР4](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/04/method.md).

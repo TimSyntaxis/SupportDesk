@@ -91,13 +91,15 @@
 
 ## Модуль планирования смен
 
-Доступен руководителю. ЛР2 описывает проектируемые запросы, ЛР3 использует только демонстрационные данные журнала.
+Модуль доступен руководителю. ЛР2 описывает проектируемые запросы, а клиент ЛР3–ЛР4 работает с демонстрационными данными журнала.
 
 | Метод и путь | Назначение | Успех | Ошибки, кроме общих |
 |---|---|---|---|
 | `POST /api/experiments` | Принять входные данные, сравнить графики, записать эксперимент | `201`, ID, входные параметры и результаты, `Location: /api/experiments/{id}` | `400` при нарушении условий ввода |
 | `GET /api/experiments` | Открыть список ранее сохранённых экспериментов | `200`, массив со сводными данными | — |
 | `GET /api/experiments/{id}` | Получить параметры, результаты по графикам и протокол | `200`, эксперимент | `404` |
+
+В `rules` требуется по одному правилу для `Urgent` и `Normal`. Сервер связывает обращение с нормативом по коду `priority`. В очереди `Urgent` обслуживается раньше `Normal`, порядок объектов в `rules` на расчёт не влияет. При одинаковом приоритете первыми идут обращения с меньшим `arrivalMinute`, затем с меньшим `number`.
 
 Запрос создания эксперимента на данных контрольного часа:
 
@@ -122,4 +124,12 @@
 }
 ```
 
-В ответе для каждого графика есть `name`, `plannedMinutes`, `busyMinutes`, `overtimeMinutes`, `peakQueue`, `utilizationPercent`, `eligible`, `recommended`, `scores` и `trace`. Строка `scores` содержит `priority`, `total` и `timely`. Строка `trace` содержит `ticketNumber`, `cycleNo`, `slotNo`, `startedAtMinute`, `repliedAtMinute` и `finishedAtMinute`. Для контрольного опыта флаг `recommended` установлен только у графика «В часы пик», `plannedMinutes = 64`. Если ни один вариант не выполнил SLA, все флаги `recommended` равны `false`.
+В ответе для каждого графика есть `name`, `plannedMinutes`, `busyMinutes`, `overtimeMinutes`, `peakQueue`, `utilizationPercent`, `eligible`, `recommended`, `scores` и `trace`. Строка `scores` содержит `priority`, `total` и `timely`. Строка `trace` содержит `ticketNumber`, `cycleNo`, `slotNo`, `startedAtMinute`, `repliedAtMinute` и `finishedAtMinute`. Если ни один вариант не выполнил SLA, все флаги `recommended` равны `false`.
+
+| График в контрольном примере | `plannedMinutes` | `eligible` | `recommended` |
+|---|---:|---|---|
+| Базовый | 60 | `false` | `false` |
+| На весь период | 120 | `true` | `false` |
+| В часы пик | 64 | `true` | `true` |
+
+После перестановки правил в `rules` ожидаются те же показатели и рекомендации по всем графикам.

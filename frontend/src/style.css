@@ -283,6 +283,13 @@ tbody tr:hover {
 
 .field textarea { resize: vertical; }
 
+.field [aria-invalid='true'] { border-color: #a32135; }
+
+.field-error {
+  margin: 0;
+  color: #a32135;
+}
+
 .form-actions {
   display: flex;
   flex-wrap: wrap;
