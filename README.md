@@ -18,7 +18,7 @@
 | ЛР1. Анализ и требования | [Заявка на тему](docs/project-proposal.md), [техническое задание](docs/lab-01-requirements.md) |
 | ЛР2. Проектирование | [Архитектура](docs/architecture.md), [модель данных](docs/data-model.md), [контракт API](docs/api-contract.md), [матрица требований](docs/requirements-matrix.md) |
 | ЛР3. Каркас и три экрана | [Клиент Vue 3](frontend/), [порядок запуска](#запуск-клиента) |
-| ЛР4. Компоненты и маршруты | [Маршруты Vue Router](frontend/src/router.js), [структура клиента](#компоненты-и-маршруты-лр4) |
+| ЛР4. Компоненты и маршруты | [Отчёт и результаты проверки](docs/reports/lab-04.md), [маршруты Vue Router](frontend/src/router.js) |
 
 ## Граница проекта
 
