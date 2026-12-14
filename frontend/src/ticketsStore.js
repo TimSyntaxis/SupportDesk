@@ -35,14 +35,19 @@ let nextTicketId = 19
 
 export function createDemoTicket({ title, categoryId, description }) {
   const id = nextTicketId++
-  const year = new Date().getUTCFullYear()
+  const createdAt = new Date()
   const ticket = {
     id,
-    number: `SUP-${year}-${String(id).padStart(4, '0')}`,
+    number: `SUP-${createdAt.getUTCFullYear()}-${String(id).padStart(4, '0')}`,
     title,
     categoryId,
     description,
+    priority: 'Normal',
     status: 'New',
+    createdByUserId: 2,
+    assigneeUserId: null,
+    createdAt: createdAt.toISOString(),
+    firstResponseAt: null,
   }
 
   tickets.value.unshift(ticket)

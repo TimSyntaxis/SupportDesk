@@ -1,6 +1,24 @@
 <script setup>
+import { onMounted, ref } from 'vue'
+import { getTickets } from '../api/tickets.js'
 import TicketTable from '../components/TicketTable.vue'
-import { tickets } from '../ticketsStore.js'
+
+const screen = ref('loading')
+const tickets = ref([])
+const errorMessage = ref('')
+
+async function loadTickets() {
+  screen.value = 'loading'
+  try {
+    tickets.value = await getTickets()
+    screen.value = tickets.value.length ? 'data' : 'empty'
+  } catch (error) {
+    errorMessage.value = error.message
+    screen.value = 'error'
+  }
+}
+
+onMounted(loadTickets)
 </script>
 
 <template>
@@ -12,7 +30,13 @@ import { tickets } from '../ticketsStore.js'
       </RouterLink>
     </div>
 
-    <div class="panel table-panel" role="region" aria-labelledby="list-heading" tabindex="0">
+    <p v-if="screen === 'loading'" class="panel list-message" role="status">Загрузка…</p>
+    <p v-else-if="screen === 'empty'" class="panel list-message" role="status">Обращений пока нет.</p>
+    <div v-else-if="screen === 'error'" class="panel list-message">
+      <p class="field-error" role="alert">{{ errorMessage }}</p>
+      <button class="button secondary" type="button" @click="loadTickets">Повторить</button>
+    </div>
+    <div v-else class="panel table-panel" role="region" aria-labelledby="list-heading" tabindex="0">
       <TicketTable :items="tickets" aria-labelledby="list-heading" />
     </div>
   </section>

@@ -20,6 +20,7 @@
 | ЛР3. Каркас и три экрана | [Клиент Vue 3](frontend/), [порядок запуска](#запуск-клиента) |
 | ЛР4. Компоненты и маршруты | [Отчёт и результаты проверки](docs/reports/lab-04.md), [маршруты Vue Router](frontend/src/router.js) |
 | ЛР5. Форма и список в памяти | [Отчёт и сценарии проверки](docs/reports/lab-05.md), [форма обращения](frontend/src/pages/TicketCreate.vue) |
+| ЛР6. Клиент API и mock | [Отчёт и результаты проверки](docs/reports/lab-06.md), [API-модуль](frontend/src/api/tickets.js), [настройка режимов](#режимы-лр6) |
 
 ## Граница проекта
 
@@ -43,10 +44,22 @@ npm run dev
 | Создание, `/new` | Фокус на заголовке. У формы поля `title`, `categoryId` и `description`. После успешной отправки открывается журнал с новым обращением `SUP-…`. Если поле заполнено неверно, рядом появляется ошибка. |
 | Вход, `/login` | Видны поля логина и пароля. Отправка формы показывает сообщение о демонстрационном режиме. |
 
-Новые записи хранятся в памяти до перезагрузки. Вход, назначение, смена статуса и расчёт графиков описаны в ТЗ и API для следующих этапов.
+В режиме mock новые записи хранятся в памяти до перезагрузки. Вход, назначение, смена статуса и расчёт графиков описаны в ТЗ и API для следующих этапов.
 
 ## Компоненты и маршруты ЛР4
 
 `AppHeader` расположен в `App.vue` над `RouterView` и остаётся видимым при навигации. Страница журнала передаёт записи из `ticketsStore.js` в `TicketTable` через параметр `items`. Адреса `/`, `/new` и `/login` можно открывать напрямую. Для неизвестного адреса отображается страница «Страница не найдена» со ссылкой на журнал.
 
-Материалы курса: [ЛР1](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/01/method.md), [ЛР2](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/02/method.md), [ЛР3](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/03/method.md), [ЛР4](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/04/method.md), [ЛР5](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/05/method.md).
+## Режимы ЛР6
+
+При обычном запуске используется mock. Чтобы изменить режим, скопируйте [frontend/.env.example](frontend/.env.example) в `frontend/.env`. После изменения настроек перезапустите Vite.
+
+| Настройки | Результат |
+|---|---|
+| `VITE_USE_MOCK=true`, `VITE_MOCK_SCENARIO=normal` | Журнал с четырьмя учебными обращениями и создание с задержкой около 500 мс. |
+| `VITE_MOCK_SCENARIO=empty` | Журнал начинает с пустого списка. Можно создать первое обращение. |
+| `VITE_MOCK_SCENARIO=force400` | Учебный ответ `400` при создании. Введённые поля остаются в форме. |
+| `VITE_MOCK_SCENARIO=force500` | Учебный ответ `500` при загрузке списка и создании. |
+| `VITE_USE_MOCK=false` | Список и форма отправляют HTTP-запросы к `VITE_API_BASE_URL` (обычно `http://localhost:5000`). При выключенном API отображается сообщение об отсутствии связи. |
+
+Материалы курса: [ЛР1](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/01/method.md), [ЛР2](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/02/method.md), [ЛР3](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/03/method.md), [ЛР4](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/04/method.md), [ЛР5](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/05/method.md), [ЛР6](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/06/method.md).
