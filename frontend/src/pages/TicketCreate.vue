@@ -1,22 +1,23 @@
 <script setup>
 import { nextTick, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { categories } from '../categories.js'
 import { createDemoTicket } from '../ticketsStore.js'
 
-const titleInput = ref(null)
-const createdNumber = ref('')
+const router = useRouter()
+const emptyForm = { title: '', categoryId: 0, description: '' }
+const form = ref({ ...emptyForm })
 const errors = ref({})
+const titleInput = ref(null)
 
 onMounted(() => titleInput.value?.focus())
 
 async function submitTicket(event) {
-  const form = event.currentTarget
-  const fields = new FormData(form)
-  const title = fields.get('title').trim()
-  const categoryId = Number(fields.get('categoryId'))
-  const description = fields.get('description').trim()
+  const formElement = event.currentTarget
+  const title = form.value.title.trim()
+  const { categoryId } = form.value
+  const description = form.value.description.trim()
 
-  createdNumber.value = ''
   const fieldErrors = {}
 
   if (title.length < 5 || title.length > 80) {
@@ -33,13 +34,13 @@ async function submitTicket(event) {
   const firstInvalidField = Object.keys(fieldErrors)[0]
   if (firstInvalidField) {
     await nextTick()
-    form.elements.namedItem(firstInvalidField)?.focus()
+    formElement.elements.namedItem(firstInvalidField)?.focus()
     return
   }
 
-  const ticket = createDemoTicket({ title, categoryId, description })
-  createdNumber.value = ticket.number
-  form.reset()
+  createDemoTicket({ title, categoryId, description })
+  form.value = { ...emptyForm }
+  await router.push('/')
 }
 </script>
 
@@ -55,6 +56,7 @@ async function submitTicket(event) {
         <input
           id="title"
           ref="titleInput"
+          v-model="form.title"
           name="title"
           required
           :aria-invalid="Boolean(errors.title)"
@@ -68,12 +70,13 @@ async function submitTicket(event) {
         <label for="categoryId">Категория</label>
         <select
           id="categoryId"
+          v-model.number="form.categoryId"
           name="categoryId"
           required
           :aria-invalid="Boolean(errors.categoryId)"
           :aria-describedby="errors.categoryId ? 'category-error' : undefined"
         >
-          <option value="" disabled selected>Выберите категорию</option>
+          <option :value="0" disabled>Выберите категорию</option>
           <option v-for="category in categories" :key="category.id" :value="category.id">
             {{ category.name }}
           </option>
@@ -85,6 +88,7 @@ async function submitTicket(event) {
         <label for="description">Описание</label>
         <textarea
           id="description"
+          v-model="form.description"
           name="description"
           rows="4"
           required
@@ -99,9 +103,6 @@ async function submitTicket(event) {
         <button class="button primary" type="submit">Создать</button>
         <RouterLink class="button secondary" to="/">К списку</RouterLink>
       </div>
-      <p v-if="createdNumber" class="form-notice" role="status">
-        Обращение {{ createdNumber }} добавлено в демонстрационный журнал до перезагрузки страницы.
-      </p>
     </form>
   </section>
 </template>
