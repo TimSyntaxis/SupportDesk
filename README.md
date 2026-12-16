@@ -21,6 +21,7 @@
 | ЛР4. Компоненты и маршруты | [Отчёт и результаты проверки](docs/reports/lab-04.md), [маршруты Vue Router](frontend/src/router.js) |
 | ЛР5. Форма и список в памяти | [Отчёт и сценарии проверки](docs/reports/lab-05.md), [форма обращения](frontend/src/pages/TicketCreate.vue) |
 | ЛР6. Клиент API и mock | [Отчёт и результаты проверки](docs/reports/lab-06.md), [API-модуль](frontend/src/api/tickets.js), [настройка режимов](#режимы-лр6) |
+| ЛР7. Каркас ASP.NET Core Web API | [Отчёт и результаты проверки](docs/reports/lab-07.md), [запуск backend](#запуск-backend-лр7) |
 
 ## Граница проекта
 
@@ -62,4 +63,24 @@ npm run dev
 | `VITE_MOCK_SCENARIO=force500` | Учебный ответ `500` при загрузке списка и создании. |
 | `VITE_USE_MOCK=false` | Список и форма отправляют HTTP-запросы к `VITE_API_BASE_URL` (обычно `http://localhost:5000`). При выключенном API отображается сообщение об отсутствии связи. |
 
-Материалы курса: [ЛР1](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/01/method.md), [ЛР2](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/02/method.md), [ЛР3](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/03/method.md), [ЛР4](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/04/method.md), [ЛР5](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/05/method.md), [ЛР6](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/06/method.md).
+## Запуск backend ЛР7
+
+Установите .NET 8 SDK. Из корня репозитория выполните команды последовательно.
+
+```bash
+cd backend
+dotnet restore
+dotnet run
+```
+
+Сервер слушает `http://localhost:5000`. Профиль запуска выбирает среду `Development`.
+
+| Адрес | Результат |
+|---|---|
+| [Swagger](http://localhost:5000/swagger) | Документация и запуск запросов в Development. |
+| [GET /health](http://localhost:5000/health) | `200 OK`, текст `ok`. Проверка доступности процесса (liveness). |
+| [GET /info](http://localhost:5000/info) | Имя `SupportDesk`, текущая среда и отметка `ЛР7`. |
+
+Демонстрационные обращения хранятся в памяти Vue-клиента и сбрасываются при перезагрузке страницы. Создание обращений через сервер появится в ЛР8. Для проверки ЛР7 Swagger и служебные адреса можно открыть отдельно от Vue.
+
+Материалы курса: [ЛР1](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/01/method.md), [ЛР2](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/02/method.md), [ЛР3](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/03/method.md), [ЛР4](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/04/method.md), [ЛР5](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/05/method.md), [ЛР6](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/06/method.md), [ЛР7](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/07/method.md).
