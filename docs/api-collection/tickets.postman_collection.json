@@ -1,0 +1,449 @@
+{
+  "info": {
+    "name": "SupportDesk — ЛР8. REST API обращений",
+    "description": "Запустите backend на порту 5000 и выполните запросы по порядку. Создание сохраняет ID для следующих запросов.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000"
+    },
+    {
+      "key": "ticketId",
+      "value": ""
+    },
+    {
+      "key": "cancelTicketId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Список обращений",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/tickets"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test('Ответ содержит массив', () => pm.expect(pm.response.json()).to.be.an('array'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Создать обращение",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/tickets",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Пользователь не может войти в личный кабинет\",\n  \"categoryId\": 2,\n  \"description\": \"После ввода логина клиент возвращается на страницу входа.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const ticket = pm.response.json();",
+              "pm.test('Сервер присвоил номер и начальное состояние', () => {",
+              "  pm.expect(ticket.id).to.be.a('number').and.to.be.above(0);",
+              "  pm.expect(ticket.number).to.match(/^SUP-\\d{4}-\\d{4,}$/);",
+              "  pm.expect(ticket.categoryId).to.eql(2);",
+              "  pm.expect(ticket.status).to.eql('New');",
+              "  pm.expect(ticket.assigneeUserId).to.be.null;",
+              "  pm.expect(pm.response.headers.get('Location')).to.include('/api/tickets/' + ticket.id);",
+              "});",
+              "if (pm.response.code === 201) pm.collectionVariables.set('ticketId', String(ticket.id));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Прочитать созданное обращение",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/tickets/{{ticketId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test('Найден запрошенный ID', () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('ticketId'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Отклонить короткий заголовок",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/tickets",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"abc\",\n  \"categoryId\": 2,\n  \"description\": \"После ввода логина клиент возвращается на страницу входа.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test('Ошибка привязана к заголовку', () => pm.expect(pm.response.json().errors.title).to.be.a('array').that.is.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Запросить отсутствующее обращение",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/tickets/999999"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Взять в работу без назначения",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/tickets/{{ticketId}}/status",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"InProgress\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "pm.test('Отказ содержит причину', () => pm.expect(pm.response.json().error).to.include('назначьте'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Назначить специалиста",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/tickets/{{ticketId}}/assignee",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"assigneeUserId\": 5\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const ticket = pm.response.json();",
+              "pm.test('Назначение сохраняет статус New', () => {",
+              "  pm.expect(ticket.assigneeUserId).to.eql(5);",
+              "  pm.expect(ticket.status).to.eql('New');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Взять в работу",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/tickets/{{ticketId}}/status",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"InProgress\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test('Обращение в работе', () => pm.expect(pm.response.json().status).to.eql('InProgress'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 Закрыть до первого ответа",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/tickets/{{ticketId}}/status",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"Closed\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 Зафиксировать первый ответ",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/tickets/{{ticketId}}/first-response"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test('Сервер сохранил время первого ответа', () => pm.expect(pm.response.json().firstResponseAt).to.be.a('string'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 Закрыть после первого ответа",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/tickets/{{ticketId}}/status",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"Closed\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test('Обращение закрыто', () => pm.expect(pm.response.json().status).to.eql('Closed'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 Попытаться переназначить закрытое обращение",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/tickets/{{ticketId}}/assignee",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"assigneeUserId\": 6\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 Создать обращение для отмены",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/tickets",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Дубликат обращения по доступу\",\n  \"categoryId\": 2,\n  \"description\": \"Пользователь отправил повторное описание той же проблемы.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) pm.collectionVariables.set('cancelTicketId', String(pm.response.json().id));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 Отменить обращение",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/tickets/{{cancelTicketId}}/status",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"Cancelled\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test('Отмена сохраняет запись со статусом Cancelled', () => pm.expect(pm.response.json().status).to.eql('Cancelled'));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

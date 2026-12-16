@@ -22,6 +22,7 @@
 | ЛР5. Форма и список в памяти | [Отчёт и сценарии проверки](docs/reports/lab-05.md), [форма обращения](frontend/src/pages/TicketCreate.vue) |
 | ЛР6. Клиент API и mock | [Отчёт и результаты проверки](docs/reports/lab-06.md), [API-модуль](frontend/src/api/tickets.js), [настройка режимов](#режимы-лр6) |
 | ЛР7. Каркас ASP.NET Core Web API | [Отчёт и результаты проверки](docs/reports/lab-07.md), [запуск backend](#запуск-backend-лр7) |
+| ЛР8. REST API обращений | [Отчёт и результаты проверки](docs/reports/lab-08.md), [коллекция Postman](docs/api-collection/tickets.postman_collection.json) |
 
 ## Граница проекта
 
@@ -81,6 +82,23 @@ dotnet run
 | [GET /health](http://localhost:5000/health) | `200 OK`, текст `ok`. Проверка доступности процесса (liveness). |
 | [GET /info](http://localhost:5000/info) | Имя `SupportDesk`, текущая среда и отметка `ЛР7`. |
 
-Демонстрационные обращения хранятся в памяти Vue-клиента и сбрасываются при перезагрузке страницы. Создание обращений через сервер появится в ЛР8. Для проверки ЛР7 Swagger и служебные адреса можно открыть отдельно от Vue.
+Демонстрационные обращения Vue в режиме mock сбрасываются при перезагрузке страницы. Swagger и служебные адреса можно открыть отдельно от Vue. Команды запуска подходят и для серверной части ЛР8.
 
-Материалы курса: [ЛР1](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/01/method.md), [ЛР2](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/02/method.md), [ЛР3](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/03/method.md), [ЛР4](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/04/method.md), [ЛР5](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/05/method.md), [ЛР6](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/06/method.md), [ЛР7](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/07/method.md).
+## REST API обращений ЛР8
+
+Базовый адрес — `http://localhost:5000`. Импортируйте [коллекцию ЛР8](docs/api-collection/tickets.postman_collection.json) в Postman и запустите её по порядку. Запрос создания сохраняет ID для следующих запросов.
+
+| Запрос | Что делает |
+|---|---|
+| `POST /api/tickets` | Принимает `title`, `categoryId` и `description`. Возвращает `201`, созданное обращение и его адрес в `Location`. |
+| `GET /api/tickets` | Возвращает список в порядке от новых к старым, включая `200 []` на пустом сервере. Поддерживает фильтр `?status=New`. |
+| `GET /api/tickets/{id}` | Возвращает обращение по ID. |
+| `PATCH /api/tickets/{id}/assignee` | Назначает специалиста новому обращению. |
+| `PATCH /api/tickets/{id}/status` | Меняет статус по правилам обработки. |
+| `PUT /api/tickets/{id}/first-response` | Фиксирует время первого ответа для обращения в работе. |
+
+`categoryId` — категория обращения из нашего контракта, аналог `siteId` из методички. Учебные ID категорий — `1`, `2`, `3`, специалистов — `5` и `6`. Сервер назначает автором учебного диспетчера с ID `2`. Авторизация из целевого контракта относится к следующим этапам.
+
+Обращения ЛР8 хранятся в памяти сервера. После перезапуска список пуст. Проверка REST выполняется через Postman или Swagger.
+
+Материалы курса: [ЛР1](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/01/method.md), [ЛР2](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/02/method.md), [ЛР3](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/03/method.md), [ЛР4](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/04/method.md), [ЛР5](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/05/method.md), [ЛР6](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/06/method.md), [ЛР7](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/07/method.md), [ЛР8](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/08/method.md).
