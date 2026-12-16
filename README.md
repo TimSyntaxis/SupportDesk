@@ -27,6 +27,7 @@
 | ЛР10. EF Core и хранение обращений | [Отчёт и проверка перезапуска](docs/reports/lab-10.md), [миграция](backend/Migrations/), [порядок запуска](#ef-core-и-postgresql-лр10) |
 | ЛР11. Вход и права | [Отчёт и результаты проверки](docs/reports/lab-11.md), [матрица ролей](docs/role-matrix.md), [настройка входа](#вход-и-права-лр11) |
 | ЛР12. Сквозная сборка | [Отчёт](docs/reports/lab-12.md), [приёмка](docs/acceptance-check.md), [известные ограничения](docs/known-defects.md), [запуск стенда](#запуск-стенда-лр12) |
+| ЛР13. Предзащита | [Отчёт](docs/reports/lab-13.md), [демо на 7 минут](docs/predefense-check.md), [пояснительная записка](docs/kursovaya-zapiska.md) |
 
 ## Граница проекта
 
@@ -36,6 +37,8 @@
 
 Понадобятся .NET 8 SDK, Node.js 22.12 или новее в поддерживаемой LTS-ветке и локальный PostgreSQL. Стенд проверен с .NET SDK 8.0.400, Node.js 22.20.0, PostgreSQL 13.16, EF Core 8.0.22, провайдером Npgsql 8.0.11, Vue 3.5.46 и Vite 8.4.0. Версии пакетов зафиксированы в проекте и `package-lock.json`.
 
+На чистом рабочем месте склонируйте SupportDesk и откройте PowerShell в корне копии. [Репозиторий SupportDesk](https://github.com/TimSyntaxis/SupportDesk)
+
 | Узел | Адрес в учебном режиме |
 |---|---|
 | Vue | `http://localhost:5173` |
@@ -44,23 +47,33 @@
 
 ### PostgreSQL и backend
 
-Запустите PostgreSQL и выполните из корня репозитория. Подставьте имя своей роли и локальный пароль. База `supportdesk_lab12` нужна пустой, миграция сама создаст таблицы и учебные справочники.
+Запустите PostgreSQL и выполните команды из корня репозитория. Если PowerShell не находит `createdb` по имени, задайте путь к папке `bin` своей версии PostgreSQL. В примере указан стандартный путь PostgreSQL 13. Подставьте параметры сервера и пароль своей роли. Для повторной установки с чистого листа используйте новое имя базы в команде создания и строке подключения.
 
 ```powershell
-createdb -h localhost -p 5432 -U postgres --encoding=UTF8 --template=template0 supportdesk_lab12
+$supportDeskCreatedb = (Get-Command createdb.exe -ErrorAction SilentlyContinue).Source
+if (-not $supportDeskCreatedb) {
+    $supportDeskCreatedb = 'C:\Program Files\PostgreSQL\13\bin\createdb.exe'
+}
+& $supportDeskCreatedb -h localhost -p 5432 -U postgres --encoding=UTF8 --template=template0 supportdesk_lab13
 cd backend
 dotnet restore
 dotnet tool restore
-dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=supportdesk_lab12;Username=postgres;Password=ВАШ_ПАРОЛЬ"
+dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=supportdesk_lab13;Username=postgres;Password=ВАШ_ПАРОЛЬ"
 dotnet ef database update
 ```
 
-В той же папке задайте свои пароли для четырёх учётных записей по [инструкции ЛР11](#вход-и-права-лр11). Затем инициализируйте хэши и запустите API.
+Миграция создаст таблицы и учебные справочники. В той же папке задайте пароли для четырёх учебных учётных записей. Подставьте свои значения длиной от 12 до 128 символов.
 
 ```powershell
+dotnet user-secrets set "LabPasswords:Dispatcher" "<пароль dispatcher.lab>"
+dotnet user-secrets set "LabPasswords:Specialist" "<пароль specialist.lab>"
+dotnet user-secrets set "LabPasswords:OnCall" "<пароль oncall.lab>"
+dotnet user-secrets set "LabPasswords:Supervisor" "<пароль supervisor.lab>"
 dotnet run -- --seed-lab-users
 dotnet run
 ```
+
+Для отдельного прогона можно задать `ConnectionStrings__Default` и `LabPasswords__Dispatcher`, `LabPasswords__Specialist`, `LabPasswords__OnCall`, `LabPasswords__Supervisor` в окружении терминала вместо команд `dotnet user-secrets set`. Задайте их до применения миграции и инициализации учётных записей.
 
 Проверьте [GET /health](http://localhost:5000/health) или [Swagger](http://localhost:5000/swagger).
 
@@ -75,11 +88,21 @@ npm ci
 npm run dev
 ```
 
-Для ЛР12 в `frontend/.env` нужны `VITE_USE_MOCK=false` и `VITE_API_BASE_URL=http://localhost:5000`. После изменения файла перезапустите Vite. В браузере используйте [http://localhost:5173/login](http://localhost:5173/login). API разрешает CORS с этого origin и принимает cookie. Для двух адресов используйте имя `localhost`, чтобы браузер передавал cookie сессии. Если меняете порт Vue, согласуйте новый origin с настройкой `Cors__FrontendOrigin`. [CORS в ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/cors?view=aspnetcore-8.0)
+Для стенда в `frontend/.env` нужны `VITE_USE_MOCK=false` и `VITE_API_BASE_URL=http://localhost:5000`. После изменения файла перезапустите Vite. В браузере используйте [http://localhost:5173/login](http://localhost:5173/login). API разрешает CORS с этого origin и принимает cookie. Для двух адресов используйте имя `localhost`, чтобы браузер передавал cookie сессии. Если меняете порт Vue, согласуйте новый origin с настройкой `Cors__FrontendOrigin`. [CORS в ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/cors?view=aspnetcore-8.0)
+
+Если на Windows из системной папки Temp открывается пустой экран, проверьте `/@vite/client` в Network. При ответе HTML или `404` разверните чистую копию в обычном каталоге проектов и выполните `npm ci` в её папке `frontend`. Этот способ проверен на ЛР13. [Карточка дефекта](docs/known-defects.md)
 
 ### Демонстрация
 
 Войдите как `dispatcher.lab`, создайте обращение через форму, назначьте `specialist.lab` («Специалист первой линии») в карточке. Войдите под этим специалистом и нажмите «Взять в работу». Карточка покажет номер, числовой ID и статус. Сверьте ID и номер с ответами API в Network и выборкой PostgreSQL, затем перезапустите API и откройте ту же карточку. Для отрицательной проверки используйте `oncall.lab`. [Пошаговая приёмка](docs/acceptance-check.md) · [Известные ограничения](docs/known-defects.md)
+
+Для сверки откройте Query Tool в pgAdmin или `psql`. Если PowerShell не находит `psql`, укажите полный путь, как в примере. Замените роль, порт и имя базы при необходимости.
+
+```powershell
+& 'C:\Program Files\PostgreSQL\13\bin\psql.exe' -h localhost -p 5432 -U postgres -d supportdesk_lab13
+```
+
+Для ЛР13 разверните стенд до начала показа. [Сценарий предзащиты на 7 минут](docs/predefense-check.md)
 
 ## Запуск клиента
 
