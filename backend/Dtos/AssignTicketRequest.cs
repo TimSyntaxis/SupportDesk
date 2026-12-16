@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using SupportDesk.Api.Data;
 
 namespace SupportDesk.Api.Dtos;
 
@@ -7,7 +6,7 @@ public sealed record AssignTicketRequest(int AssigneeUserId) : IValidatableObjec
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (!TicketCatalog.ContainsSpecialist(AssigneeUserId))
+        if (AssigneeUserId <= 0)
         {
             yield return new ValidationResult("Выберите зарегистрированного специалиста.", ["assigneeUserId"]);
         }

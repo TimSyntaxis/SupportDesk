@@ -24,6 +24,7 @@
 | ЛР7. Каркас ASP.NET Core Web API | [Отчёт и результаты проверки](docs/reports/lab-07.md), [запуск backend](#запуск-backend-лр7) |
 | ЛР8. REST API обращений | [Отчёт и результаты проверки](docs/reports/lab-08.md), [коллекция Postman](docs/api-collection/tickets.postman_collection.json) |
 | ЛР9. PostgreSQL и SQL | [Отчёт и результаты проверки](docs/reports/lab-09.md), [схема, данные и запросы](db/), [порядок запуска](#postgresql-лр9) |
+| ЛР10. EF Core и хранение обращений | [Отчёт и проверка перезапуска](docs/reports/lab-10.md), [миграция](backend/Migrations/), [порядок запуска](#ef-core-и-postgresql-лр10) |
 
 ## Граница проекта
 
@@ -83,7 +84,7 @@ dotnet run
 | [GET /health](http://localhost:5000/health) | `200 OK`, текст `ok`. Проверка доступности процесса (liveness). |
 | [GET /info](http://localhost:5000/info) | Имя `SupportDesk`, текущая среда и отметка `ЛР7`. |
 
-Демонстрационные обращения Vue в режиме mock сбрасываются при перезагрузке страницы. Swagger и служебные адреса можно открыть отдельно от Vue. Команды запуска подходят и для серверной части ЛР8.
+Демонстрационные обращения Vue в режиме mock сбрасываются при перезагрузке страницы. Swagger и служебные адреса можно открыть отдельно от Vue. Для работы маршрутов обращений на текущей ветке подключите [PostgreSQL по инструкции ЛР10](#ef-core-и-postgresql-лр10).
 
 ## REST API обращений ЛР8
 
@@ -100,7 +101,7 @@ dotnet run
 
 `categoryId` — категория обращения из нашего контракта, аналог `siteId` из методички. Учебные ID категорий — `1`, `2`, `3`, специалистов — `5` и `6`. Сервер назначает автором учебного диспетчера с ID `2`. Авторизация из целевого контракта относится к следующим этапам.
 
-Обращения ЛР8 хранятся в памяти сервера. После перезапуска список пуст. Проверка REST выполняется через Postman или Swagger.
+В ЛР8 обращения хранились в памяти сервера. В текущей версии обращения сохраняются между перезапусками API в PostgreSQL. Проверка REST выполняется через Postman или Swagger.
 
 ## PostgreSQL ЛР9
 
@@ -115,6 +116,24 @@ psql -X -U postgres -d supportdesk_lab09 -v ON_ERROR_STOP=1 -f db/queries.sql
 
 Файл [schema.sql](db/schema.sql) создаёт таблицы `categories`, `users` и `tickets`. В таблице обращений `category_id` ссылается на справочник категорий. Файл [seed.sql](db/seed.sql) добавляет пять учебных обращений со всеми четырьмя статусами. Файл [queries.sql](db/queries.sql) показывает новые обращения, журнал с названиями категорий и подсчёт по статусам.
 
-Для повторной проверки с чистого листа используйте новое имя базы, например `supportdesk_lab09_repeat`, во всех четырёх командах. Для повтора выборок по уже загруженным данным достаточно запустить `queries.sql`. PostgreSQL хранит строки между перезапусками. REST API предыдущей работы запускается со своим хранилищем в памяти.
+Для повторной проверки с чистого листа используйте новое имя базы, например `supportdesk_lab09_repeat`, во всех четырёх командах. Для повтора выборок по уже загруженным данным достаточно запустить `queries.sql`.
 
-Материалы курса: [ЛР1](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/01/method.md), [ЛР2](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/02/method.md), [ЛР3](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/03/method.md), [ЛР4](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/04/method.md), [ЛР5](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/05/method.md), [ЛР6](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/06/method.md), [ЛР7](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/07/method.md), [ЛР8](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/08/method.md), [ЛР9](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/09/method.md).
+## EF Core и PostgreSQL ЛР10
+
+Запустите PostgreSQL и создайте отдельную пустую базу для миграции `InitialCreate`. Замените роль, порт и пароль на параметры своего PostgreSQL.
+
+```bash
+createdb -h localhost -p 5432 -U postgres --encoding=UTF8 --template=template0 supportdesk_lab10
+cd backend
+dotnet restore
+dotnet tool restore
+dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=supportdesk_lab10;Username=postgres;Password=ВАШ_ПАРОЛЬ"
+dotnet ef database update
+dotnet run
+```
+
+Для запуска из окружения можно задать переменную `ConnectionStrings__Default`. Миграция создаёт таблицы и заполняет справочники категорий и пользователей. В свежей базе журнал обращений пуст. Создайте обращение в [Swagger](http://localhost:5000/swagger), остановите и снова запустите API, затем выполните GET по сохранённому ID. [Сценарий и результаты проверки](docs/reports/lab-10.md)
+
+API также читает данные из базы, развёрнутой SQL-скриптами ЛР9. Команда `dotnet ef database update` с миграцией `InitialCreate` предназначена для новой базы ЛР10, где таблицы ещё предстоит создать.
+
+Материалы курса — [ЛР1](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/01/method.md), [ЛР2](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/02/method.md), [ЛР3](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/03/method.md), [ЛР4](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/04/method.md), [ЛР5](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/05/method.md), [ЛР6](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/06/method.md), [ЛР7](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/07/method.md), [ЛР8](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/08/method.md), [ЛР9](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/09/method.md), [ЛР10](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/10/method.md).

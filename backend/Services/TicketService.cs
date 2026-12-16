@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using SupportDesk.Api.Data;
 using SupportDesk.Api.Models;
 
@@ -5,60 +6,57 @@ namespace SupportDesk.Api.Services;
 
 public sealed record TicketChange(Ticket? Ticket, string? Conflict = null);
 
-public sealed class TicketService
+public sealed class TicketService(AppDbContext db)
 {
-    private readonly object gate = new();
-    private readonly Dictionary<int, Ticket> tickets = [];
-    private int nextId = 1;
-
-    public Ticket[] GetAll(TicketStatus? status)
+    public Task<Ticket[]> GetAllAsync(TicketStatus? status, CancellationToken cancellationToken)
     {
-        lock (gate)
+        var query = db.Tickets.AsNoTracking();
+        if (status is { } filter)
         {
-            return tickets.Values
-                .Where(ticket => status is null || ticket.Status == status)
-                .OrderByDescending(ticket => ticket.Id)
-                .ToArray();
+            query = query.Where(ticket => ticket.Status == filter);
         }
+        return query.OrderByDescending(ticket => ticket.Id).ToArrayAsync(cancellationToken);
     }
 
-    public Ticket? GetById(int id)
+    public Task<Ticket?> GetByIdAsync(int id, CancellationToken cancellationToken) =>
+        db.Tickets.AsNoTracking().SingleOrDefaultAsync(ticket => ticket.Id == id, cancellationToken);
+
+    public Task<bool> CategoryExistsAsync(int id, CancellationToken cancellationToken) =>
+        db.Categories.AnyAsync(category => category.Id == id, cancellationToken);
+
+    public Task<bool> SpecialistExistsAsync(int id, CancellationToken cancellationToken) =>
+        db.Users.AnyAsync(user => user.Id == id && user.Role == TicketCatalog.SpecialistRole, cancellationToken);
+
+    public async Task<Ticket> CreateAsync(string title, int categoryId, string description, CancellationToken cancellationToken)
     {
-        lock (gate)
-        {
-            return tickets.GetValueOrDefault(id);
-        }
+        // The ticket number includes the database ID, so reserve it before inserting the row.
+        var id = await db.Database
+            .SqlQueryRaw<int>("SELECT nextval(pg_get_serial_sequence('tickets', 'id'))::integer AS \"Value\"")
+            .SingleAsync(cancellationToken);
+        var createdAt = UtcNow();
+        var ticket = new Ticket(
+            id,
+            $"SUP-{createdAt.Year}-{id:D4}",
+            title,
+            categoryId,
+            description,
+            "Normal",
+            TicketStatus.New,
+            TicketCatalog.DispatcherId,
+            AssigneeUserId: null,
+            createdAt,
+            FirstResponseAt: null);
+        db.Tickets.Add(ticket);
+        await db.SaveChangesAsync(cancellationToken);
+        return ticket;
     }
 
-    public Ticket Create(string title, int categoryId, string description)
-    {
-        lock (gate)
-        {
-            var id = nextId++;
-            var createdAt = DateTimeOffset.UtcNow;
-            var ticket = new Ticket(
-                id,
-                $"SUP-{createdAt.Year}-{id:D4}",
-                title,
-                categoryId,
-                description,
-                "Normal",
-                TicketStatus.New,
-                TicketCatalog.DispatcherId,
-                AssigneeUserId: null,
-                createdAt,
-                FirstResponseAt: null);
-            tickets.Add(id, ticket);
-            return ticket;
-        }
-    }
-
-    public TicketChange Assign(int id, int assigneeUserId) => Update(id, ticket =>
+    public Task<TicketChange> AssignAsync(int id, int assigneeUserId, CancellationToken cancellationToken) => UpdateAsync(id, ticket =>
         ticket.Status == TicketStatus.New
             ? new(ticket with { AssigneeUserId = assigneeUserId })
-            : new(null, "Назначение доступно только для новых обращений."));
+            : new(null, "Назначение доступно только для новых обращений."), cancellationToken);
 
-    public TicketChange ChangeStatus(int id, TicketStatus status) => Update(id, ticket =>
+    public Task<TicketChange> ChangeStatusAsync(int id, TicketStatus status, CancellationToken cancellationToken) => UpdateAsync(id, ticket =>
         (ticket.Status, status) switch
         {
             (TicketStatus.New, TicketStatus.InProgress) when ticket.AssigneeUserId is null
@@ -71,28 +69,44 @@ public sealed class TicketService
             (TicketStatus.Closed or TicketStatus.Cancelled, _)
                 => new(null, "Переход из конечного статуса запрещён."),
             _ => new(null, "Переход между этими статусами запрещён.")
-        });
+        }, cancellationToken);
 
-    public TicketChange RecordFirstResponse(int id) => Update(id, ticket =>
-        ticket.Status == TicketStatus.InProgress
-            ? new(ticket with { FirstResponseAt = ticket.FirstResponseAt ?? DateTimeOffset.UtcNow })
-            : new(null, "Первый ответ фиксируется по обращению в работе."));
-
-    private TicketChange Update(int id, Func<Ticket, TicketChange> apply)
+    public Task<TicketChange> RecordFirstResponseAsync(int id, CancellationToken cancellationToken) => UpdateAsync(id, ticket =>
     {
-        lock (gate)
+        if (ticket.Status != TicketStatus.InProgress)
         {
-            if (!tickets.TryGetValue(id, out var ticket))
-            {
-                return new(null);
-            }
-
-            var change = apply(ticket);
-            if (change.Ticket is { } updated)
-            {
-                tickets[id] = updated;
-            }
-            return change;
+            return new(null, "Первый ответ фиксируется по обращению в работе.");
         }
+
+        var now = UtcNow();
+        var firstResponseAt = ticket.FirstResponseAt ?? (now < ticket.CreatedAt ? ticket.CreatedAt : now);
+        return new(ticket with { FirstResponseAt = firstResponseAt });
+    }, cancellationToken);
+
+    private async Task<TicketChange> UpdateAsync(int id, Func<Ticket, TicketChange> apply, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var ticket = await db.Tickets
+            .FromSql($"SELECT * FROM tickets WHERE id = {id} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
+        if (ticket is null)
+        {
+            return new(null);
+        }
+
+        var change = apply(ticket);
+        if (change.Ticket is { } updated && updated != ticket)
+        {
+            db.Entry(ticket).CurrentValues.SetValues(updated);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        await transaction.CommitAsync(cancellationToken);
+        return change;
+    }
+
+    private static DateTimeOffset UtcNow()
+    {
+        var now = DateTimeOffset.UtcNow;
+        return now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
     }
 }

@@ -13,7 +13,7 @@ public sealed class TicketsController(TicketService tickets) : ControllerBase
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public ActionResult<TicketResponse[]> GetTickets([FromQuery] string? status)
+    public async Task<ActionResult<TicketResponse[]>> GetTickets([FromQuery] string? status, CancellationToken cancellationToken)
     {
         TicketStatus? filter = null;
         if (status is not null || Request.Query.ContainsKey("status"))
@@ -25,15 +25,16 @@ public sealed class TicketsController(TicketService tickets) : ControllerBase
             filter = parsed;
         }
 
-        return Ok(tickets.GetAll(filter).Select(TicketResponse.From).ToArray());
+        var result = await tickets.GetAllAsync(filter, cancellationToken);
+        return Ok(result.Select(TicketResponse.From).ToArray());
     }
 
     [HttpGet("{id:int}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public ActionResult<TicketResponse> GetTicket(int id)
+    public async Task<ActionResult<TicketResponse>> GetTicket(int id, CancellationToken cancellationToken)
     {
-        var ticket = tickets.GetById(id);
+        var ticket = await tickets.GetByIdAsync(id, cancellationToken);
         return ticket is null ? NotFound() : Ok(TicketResponse.From(ticket));
     }
 
@@ -41,10 +42,16 @@ public sealed class TicketsController(TicketService tickets) : ControllerBase
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    public ActionResult<TicketResponse> CreateTicket(CreateTicketRequest request)
+    public async Task<ActionResult<TicketResponse>> CreateTicket(CreateTicketRequest request, CancellationToken cancellationToken)
     {
         HttpContext.Items[ApiExceptionMiddleware.TicketCategoryKey] = request.CategoryId;
-        var ticket = tickets.Create(request.Title!.Trim(), request.CategoryId, request.Description!.Trim());
+        if (!await tickets.CategoryExistsAsync(request.CategoryId, cancellationToken))
+        {
+            ModelState.AddModelError("categoryId", "Выберите существующую категорию.");
+            return ValidationProblem(ModelState);
+        }
+
+        var ticket = await tickets.CreateAsync(request.Title!.Trim(), request.CategoryId, request.Description!.Trim(), cancellationToken);
         return CreatedAtAction(nameof(GetTicket), new { id = ticket.Id }, TicketResponse.From(ticket));
     }
 
@@ -53,29 +60,37 @@ public sealed class TicketsController(TicketService tickets) : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public ActionResult<TicketResponse> AssignTicket(int id, AssignTicketRequest request) =>
-        RespondToChange(tickets.Assign(id, request.AssigneeUserId));
+    public async Task<ActionResult<TicketResponse>> AssignTicket(int id, AssignTicketRequest request, CancellationToken cancellationToken)
+    {
+        if (!await tickets.SpecialistExistsAsync(request.AssigneeUserId, cancellationToken))
+        {
+            ModelState.AddModelError("assigneeUserId", "Выберите зарегистрированного специалиста.");
+            return ValidationProblem(ModelState);
+        }
+
+        return RespondToChange(await tickets.AssignAsync(id, request.AssigneeUserId, cancellationToken));
+    }
 
     [HttpPatch("{id:int}/status")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public ActionResult<TicketResponse> ChangeTicketStatus(int id, ChangeTicketStatusRequest request)
+    public async Task<ActionResult<TicketResponse>> ChangeTicketStatus(int id, ChangeTicketStatusRequest request, CancellationToken cancellationToken)
     {
         if (!TryParseStatus(request.Status, out var status))
         {
             return InvalidStatus();
         }
-        return RespondToChange(tickets.ChangeStatus(id, status));
+        return RespondToChange(await tickets.ChangeStatusAsync(id, status, cancellationToken));
     }
 
     [HttpPut("{id:int}/first-response")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public ActionResult<TicketResponse> RecordFirstResponse(int id) =>
-        RespondToChange(tickets.RecordFirstResponse(id));
+    public async Task<ActionResult<TicketResponse>> RecordFirstResponse(int id, CancellationToken cancellationToken) =>
+        RespondToChange(await tickets.RecordFirstResponseAsync(id, cancellationToken));
 
     private ActionResult RespondToChange(TicketChange change)
     {
