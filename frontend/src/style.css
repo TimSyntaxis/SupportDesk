@@ -74,10 +74,13 @@ button {
 
 .navigation {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 0.35rem;
 }
 
-.navigation a {
+.navigation a,
+.session-exit {
   display: inline-flex;
   align-items: center;
   min-height: 2.5rem;
@@ -91,7 +94,8 @@ button {
   text-decoration: none;
 }
 
-.navigation a:hover {
+.navigation a:hover,
+.session-exit:hover {
   background: #203252;
 }
 
@@ -99,6 +103,18 @@ button {
   border-color: #3c5580;
   background: #263e67;
   color: #fff;
+}
+
+.session-name {
+  color: #d4def0;
+  font-size: 0.9rem;
+  padding-inline: 0.55rem;
+}
+
+.session-error {
+  margin-block: 0;
+  padding-bottom: 0.75rem;
+  color: #ffcdcd;
 }
 
 .workspace {
@@ -214,6 +230,22 @@ tbody tr:hover {
   margin-top: 0.15rem;
   color: var(--text-muted);
   font-size: 0.8125rem;
+}
+
+.ticket-description {
+  margin-top: 0.35rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.ticket-description summary {
+  cursor: pointer;
+}
+
+.ticket-description p {
+  margin-block: 0.45rem 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .status {

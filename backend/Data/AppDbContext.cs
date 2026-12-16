@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
+using SupportDesk.Api.Auth;
 using SupportDesk.Api.Models;
 
 namespace SupportDesk.Api.Data;
@@ -42,10 +43,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         users.Property(user => user.PasswordHash).HasColumnName("password_hash");
         users.HasIndex(user => user.Login).IsUnique().HasDatabaseName("users_login_key");
         users.HasData(
-            new User(TicketCatalog.DispatcherId, "dispatcher.lab", "Учебный диспетчер", "Dispatcher", null),
-            new User(5, "specialist.lab", "Специалист первой линии", TicketCatalog.SpecialistRole, null),
-            new User(6, "oncall.lab", "Дежурный специалист", TicketCatalog.SpecialistRole, null),
-            new User(7, "supervisor.lab", "Руководитель поддержки", "Supervisor", null));
+            new User(TicketCatalog.DispatcherId, TicketCatalog.DispatcherLogin, "Учебный диспетчер", TicketRoles.Dispatcher, null),
+            new User(5, TicketCatalog.SpecialistLogin, "Специалист первой линии", TicketRoles.Specialist, null),
+            new User(6, TicketCatalog.OnCallLogin, "Дежурный специалист", TicketRoles.Specialist, null),
+            new User(7, TicketCatalog.SupervisorLogin, "Руководитель поддержки", TicketRoles.Supervisor, null));
 
         var tickets = modelBuilder.Entity<Ticket>();
         tickets.ToTable("tickets", table =>

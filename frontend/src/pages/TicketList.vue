@@ -1,9 +1,12 @@
 <script setup>
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { canCreate, forgetSession } from '../api/session.js'
 import { getTickets } from '../api/tickets.js'
 import TicketTable from '../components/TicketTable.vue'
 
 const screen = ref('loading')
+const router = useRouter()
 const tickets = ref([])
 const errorMessage = ref('')
 
@@ -13,6 +16,11 @@ async function loadTickets() {
     tickets.value = await getTickets()
     screen.value = tickets.value.length ? 'data' : 'empty'
   } catch (error) {
+    if (error.status === 401) {
+      forgetSession()
+      await router.replace('/login')
+      return
+    }
     errorMessage.value = error.message
     screen.value = 'error'
   }
@@ -25,7 +33,7 @@ onMounted(loadTickets)
   <section aria-labelledby="list-heading">
     <div class="page-heading list-heading">
       <h1 id="list-heading">Обращения техподдержки</h1>
-      <RouterLink class="button primary" to="/new">
+      <RouterLink v-if="canCreate" class="button primary" to="/new">
         <span class="plus" aria-hidden="true">+</span> Новое обращение
       </RouterLink>
     </div>

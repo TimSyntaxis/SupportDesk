@@ -1,6 +1,7 @@
 <script setup>
 import { nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { forgetSession, session } from '../api/session.js'
 import { createTicket } from '../api/tickets.js'
 import { categories } from '../categories.js'
 import { validateTicket } from '../ticketValidation.js'
@@ -10,6 +11,7 @@ const emptyForm = { title: '', categoryId: 0, description: '' }
 const form = ref({ ...emptyForm })
 const errors = ref({})
 const submitError = ref('')
+const needsLogin = ref(false)
 const isSubmitting = ref(false)
 const titleInput = ref(null)
 
@@ -45,6 +47,10 @@ async function submitTicket(event) {
     form.value = { ...emptyForm }
     await router.push('/')
   } catch (error) {
+    if (error.status === 401) {
+      forgetSession()
+      needsLogin.value = true
+    }
     submitError.value = error.message
     for (const field of Object.keys(emptyForm)) {
       const message = error.fieldErrors?.[field]?.[0]
@@ -122,6 +128,7 @@ async function submitTicket(event) {
         <RouterLink class="button secondary" to="/">К списку</RouterLink>
       </div>
       <p v-if="submitError" class="field-error" role="alert">{{ submitError }}</p>
+      <RouterLink v-if="needsLogin && !session" to="/login">Войти снова</RouterLink>
     </form>
   </section>
 </template>

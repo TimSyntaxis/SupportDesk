@@ -28,7 +28,13 @@ const categoryNames = new Map(categories.map(({ id, name }) => [id, name]))
     <tbody>
       <tr v-for="item in items" :key="item.id">
         <th scope="row" class="request-number">{{ item.number }}</th>
-        <td>{{ item.title }}</td>
+        <td>
+          {{ item.title }}
+          <details v-if="item.description" class="ticket-description">
+            <summary>Описание</summary>
+            <p>{{ item.description }}</p>
+          </details>
+        </td>
         <td>
           <span class="category-name">{{ categoryNames.get(item.categoryId) }}</span>
           <span class="category-id">ID {{ item.categoryId }}</span>

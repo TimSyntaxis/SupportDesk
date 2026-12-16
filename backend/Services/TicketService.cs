@@ -1,19 +1,24 @@
 using Microsoft.EntityFrameworkCore;
+using SupportDesk.Api.Auth;
 using SupportDesk.Api.Data;
 using SupportDesk.Api.Models;
 
 namespace SupportDesk.Api.Services;
 
-public sealed record TicketChange(Ticket? Ticket, string? Conflict = null);
+public sealed record TicketChange(Ticket? Ticket, string? Conflict = null, string? Forbidden = null);
 
 public sealed class TicketService(AppDbContext db)
 {
-    public Task<Ticket[]> GetAllAsync(TicketStatus? status, CancellationToken cancellationToken)
+    public Task<Ticket[]> GetAllAsync(TicketStatus? status, int? specialistId, CancellationToken cancellationToken)
     {
         var query = db.Tickets.AsNoTracking();
         if (status is { } filter)
         {
             query = query.Where(ticket => ticket.Status == filter);
+        }
+        if (specialistId is { } assigneeId)
+        {
+            query = query.Where(ticket => ticket.AssigneeUserId == assigneeId);
         }
         return query.OrderByDescending(ticket => ticket.Id).ToArrayAsync(cancellationToken);
     }
@@ -25,9 +30,10 @@ public sealed class TicketService(AppDbContext db)
         db.Categories.AnyAsync(category => category.Id == id, cancellationToken);
 
     public Task<bool> SpecialistExistsAsync(int id, CancellationToken cancellationToken) =>
-        db.Users.AnyAsync(user => user.Id == id && user.Role == TicketCatalog.SpecialistRole, cancellationToken);
+        db.Users.AnyAsync(user => user.Id == id && user.Role == TicketRoles.Specialist, cancellationToken);
 
-    public async Task<Ticket> CreateAsync(string title, int categoryId, string description, CancellationToken cancellationToken)
+    public async Task<Ticket> CreateAsync(string title, int categoryId, string description, int authorId,
+        CancellationToken cancellationToken)
     {
         // The ticket number includes the database ID, so reserve it before inserting the row.
         var id = await db.Database
@@ -42,7 +48,7 @@ public sealed class TicketService(AppDbContext db)
             description,
             "Normal",
             TicketStatus.New,
-            TicketCatalog.DispatcherId,
+            authorId,
             AssigneeUserId: null,
             createdAt,
             FirstResponseAt: null);
@@ -56,11 +62,14 @@ public sealed class TicketService(AppDbContext db)
             ? new(ticket with { AssigneeUserId = assigneeUserId })
             : new(null, "Назначение доступно только для новых обращений."), cancellationToken);
 
-    public Task<TicketChange> ChangeStatusAsync(int id, TicketStatus status, CancellationToken cancellationToken) => UpdateAsync(id, ticket =>
+    public Task<TicketChange> ChangeStatusAsync(int id, TicketStatus status, int? specialistId,
+        CancellationToken cancellationToken) => UpdateAsync(id, ticket =>
         (ticket.Status, status) switch
         {
-            (TicketStatus.New, TicketStatus.InProgress) when ticket.AssigneeUserId is null
-                => new(null, "Сначала назначьте исполнителя."),
+            (TicketStatus.New, TicketStatus.Cancelled) when specialistId is not null
+                => new(null, Forbidden: "Новое обращение может отменить диспетчер."),
+            (TicketStatus.InProgress, TicketStatus.Cancelled) when specialistId is null
+                => new(null, Forbidden: "Обращение в работе может отменить назначенный специалист."),
             (TicketStatus.InProgress, TicketStatus.Closed) when ticket.FirstResponseAt is null
                 => new(null, "Сначала зафиксируйте первый ответ."),
             (TicketStatus.New, TicketStatus.InProgress or TicketStatus.Cancelled)
@@ -69,9 +78,9 @@ public sealed class TicketService(AppDbContext db)
             (TicketStatus.Closed or TicketStatus.Cancelled, _)
                 => new(null, "Переход из конечного статуса запрещён."),
             _ => new(null, "Переход между этими статусами запрещён.")
-        }, cancellationToken);
+        }, cancellationToken, specialistId);
 
-    public Task<TicketChange> RecordFirstResponseAsync(int id, CancellationToken cancellationToken) => UpdateAsync(id, ticket =>
+    public Task<TicketChange> RecordFirstResponseAsync(int id, int specialistId, CancellationToken cancellationToken) => UpdateAsync(id, ticket =>
     {
         if (ticket.Status != TicketStatus.InProgress)
         {
@@ -81,9 +90,10 @@ public sealed class TicketService(AppDbContext db)
         var now = UtcNow();
         var firstResponseAt = ticket.FirstResponseAt ?? (now < ticket.CreatedAt ? ticket.CreatedAt : now);
         return new(ticket with { FirstResponseAt = firstResponseAt });
-    }, cancellationToken);
+    }, cancellationToken, specialistId);
 
-    private async Task<TicketChange> UpdateAsync(int id, Func<Ticket, TicketChange> apply, CancellationToken cancellationToken)
+    private async Task<TicketChange> UpdateAsync(int id, Func<Ticket, TicketChange> apply,
+        CancellationToken cancellationToken, int? specialistId = null)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var ticket = await db.Tickets
@@ -92,6 +102,10 @@ public sealed class TicketService(AppDbContext db)
         if (ticket is null)
         {
             return new(null);
+        }
+        if (specialistId is { } assigneeId && ticket.AssigneeUserId != assigneeId)
+        {
+            return new(null, Forbidden: "Действие доступно назначенному специалисту.");
         }
 
         var change = apply(ticket);

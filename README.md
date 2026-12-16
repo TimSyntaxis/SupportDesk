@@ -25,6 +25,7 @@
 | ЛР8. REST API обращений | [Отчёт и результаты проверки](docs/reports/lab-08.md), [коллекция Postman](docs/api-collection/tickets.postman_collection.json) |
 | ЛР9. PostgreSQL и SQL | [Отчёт и результаты проверки](docs/reports/lab-09.md), [схема, данные и запросы](db/), [порядок запуска](#postgresql-лр9) |
 | ЛР10. EF Core и хранение обращений | [Отчёт и проверка перезапуска](docs/reports/lab-10.md), [миграция](backend/Migrations/), [порядок запуска](#ef-core-и-postgresql-лр10) |
+| ЛР11. Вход и права | [Отчёт и результаты проверки](docs/reports/lab-11.md), [матрица ролей](docs/role-matrix.md), [настройка входа](#вход-и-права-лр11) |
 
 ## Граница проекта
 
@@ -46,9 +47,9 @@ npm run dev
 |---|---|
 | Журнал, `/` | Видны номер, заголовок, категория с числовым ID и статус. Четыре учебные строки показывают все статусы курса. |
 | Создание, `/new` | Фокус на заголовке. У формы поля `title`, `categoryId` и `description`. После успешной отправки открывается журнал с новым обращением `SUP-…`. Если поле заполнено неверно, рядом появляется ошибка. |
-| Вход, `/login` | Видны поля логина и пароля. Отправка формы показывает сообщение о демонстрационном режиме. |
+| Вход, `/login` | В mock форма показывает режим демонстрации. С подключённым API форма проверяет логин и пароль. |
 
-В режиме mock новые записи хранятся в памяти до перезагрузки. Вход, назначение, смена статуса и расчёт графиков описаны в ТЗ и API для следующих этапов.
+В режиме mock новые записи хранятся в памяти до перезагрузки. В режиме API доступ к журналу и форме создания зависит от роли вошедшего пользователя. [Матрица ролей](docs/role-matrix.md)
 
 ## Компоненты и маршруты ЛР4
 
@@ -64,7 +65,7 @@ npm run dev
 | `VITE_MOCK_SCENARIO=empty` | Журнал начинает с пустого списка. Можно создать первое обращение. |
 | `VITE_MOCK_SCENARIO=force400` | Учебный ответ `400` при создании. Введённые поля остаются в форме. |
 | `VITE_MOCK_SCENARIO=force500` | Учебный ответ `500` при загрузке списка и создании. |
-| `VITE_USE_MOCK=false` | Список и форма отправляют HTTP-запросы к `VITE_API_BASE_URL` (обычно `http://localhost:5000`). При выключенном API отображается сообщение об отсутствии связи. |
+| `VITE_USE_MOCK=false` | Vite проксирует запросы `/api` на `VITE_API_BASE_URL` (обычно `http://localhost:5000`). Для работы с журналом войдите через `/login`. |
 
 ## Запуск backend ЛР7
 
@@ -88,7 +89,7 @@ dotnet run
 
 ## REST API обращений ЛР8
 
-Базовый адрес — `http://localhost:5000`. Импортируйте [коллекцию ЛР8](docs/api-collection/tickets.postman_collection.json) в Postman и запустите её по порядку. Запрос создания сохраняет ID для следующих запросов.
+Базовый адрес — `http://localhost:5000`. [Коллекция ЛР8](docs/api-collection/tickets.postman_collection.json) описывает сценарий до добавления входа. На текущей ветке порядок запросов со входом и правами приведён в [отчёте ЛР11](docs/reports/lab-11.md).
 
 | Запрос | Что делает |
 |---|---|
@@ -99,9 +100,9 @@ dotnet run
 | `PATCH /api/tickets/{id}/status` | Меняет статус по правилам обработки. |
 | `PUT /api/tickets/{id}/first-response` | Фиксирует время первого ответа для обращения в работе. |
 
-`categoryId` — категория обращения из нашего контракта, аналог `siteId` из методички. Учебные ID категорий — `1`, `2`, `3`, специалистов — `5` и `6`. Сервер назначает автором учебного диспетчера с ID `2`. Авторизация из целевого контракта относится к следующим этапам.
+`categoryId` — категория обращения из нашего контракта, аналог `siteId` из методички. Учебные ID категорий — `1`, `2`, `3`, специалистов — `5` и `6`. Сервер берёт ID автора из сессии диспетчера.
 
-В ЛР8 обращения хранились в памяти сервера. В текущей версии обращения сохраняются между перезапусками API в PostgreSQL. Проверка REST выполняется через Postman или Swagger.
+В ЛР8 обращения хранились в памяти сервера. В текущей версии обращения сохраняются между перезапусками API в PostgreSQL, а доступ к журналу зависит от сессии и роли.
 
 ## PostgreSQL ЛР9
 
@@ -132,8 +133,29 @@ dotnet ef database update
 dotnet run
 ```
 
-Для запуска из окружения можно задать переменную `ConnectionStrings__Default`. Миграция создаёт таблицы и заполняет справочники категорий и пользователей. В свежей базе журнал обращений пуст. Создайте обращение в [Swagger](http://localhost:5000/swagger), остановите и снова запустите API, затем выполните GET по сохранённому ID. [Сценарий и результаты проверки](docs/reports/lab-10.md)
+Для запуска из окружения можно задать переменную `ConnectionStrings__Default`. Миграция создаёт таблицы и заполняет справочники категорий и пользователей. В свежей базе журнал обращений пуст. Чтобы повторить проверку на текущем `master`, настройте вход по ЛР11, создайте обращение и выполните GET по сохранённому ID после перезапуска API. [Сценарий проверки ЛР10](docs/reports/lab-10.md)
 
 API также читает данные из базы, развёрнутой SQL-скриптами ЛР9. Команда `dotnet ef database update` с миграцией `InitialCreate` предназначена для новой базы ЛР10, где таблицы ещё предстоит создать.
+
+## Вход и права ЛР11
+
+Вход открывает cookie-сессию ASP.NET Core. Браузер передаёт `HttpOnly` cookie автоматически, а изменяющие запросы дополнительно передают заголовок `X-CSRF-TOKEN`.
+
+После подготовки PostgreSQL по ЛР10 задайте в папке `backend` четыре своих учебных пароля длиной от 12 до 128 символов. Подставьте их вместо значений в угловых скобках. Команда инициализации в среде `Development` сохранит хэши в уже созданных учебных учётных записях. Повторный запуск оставляет существующие хэши.
+
+```bash
+dotnet user-secrets set "LabPasswords:Dispatcher" "<пароль dispatcher.lab>"
+dotnet user-secrets set "LabPasswords:Specialist" "<пароль specialist.lab>"
+dotnet user-secrets set "LabPasswords:OnCall" "<пароль oncall.lab>"
+dotnet user-secrets set "LabPasswords:Supervisor" "<пароль supervisor.lab>"
+dotnet run -- --seed-lab-users
+dotnet run
+```
+
+Для одноразовой настройки через окружение доступны `LabPasswords__Dispatcher`, `LabPasswords__Specialist`, `LabPasswords__OnCall` и `LabPasswords__Supervisor`. Обычному запуску API достаточно строки подключения к базе.
+
+В `frontend/.env` задайте `VITE_USE_MOCK=false` и `VITE_API_BASE_URL=http://localhost:5000`. Запустите Vite и откройте [страницу входа](http://localhost:5173/login). Диспетчер сможет создать обращение через форму, специалист увидит назначенные ему записи, руководитель увидит весь журнал. При использовании сборки Vue направьте `/api` на ASP.NET Core через тот же HTTPS-адрес, с которого раздаётся клиент.
+
+[Матрица ролей](docs/role-matrix.md) · [Проверка запросов и Vue](docs/reports/lab-11.md) · [Методичка ЛР11](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/11/method.md)
 
 Материалы курса — [ЛР1](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/01/method.md), [ЛР2](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/02/method.md), [ЛР3](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/03/method.md), [ЛР4](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/04/method.md), [ЛР5](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/05/method.md), [ЛР6](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/06/method.md), [ЛР7](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/07/method.md), [ЛР8](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/08/method.md), [ЛР9](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/09/method.md), [ЛР10](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/10/method.md).
