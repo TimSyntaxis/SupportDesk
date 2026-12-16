@@ -23,6 +23,7 @@
 | ЛР6. Клиент API и mock | [Отчёт и результаты проверки](docs/reports/lab-06.md), [API-модуль](frontend/src/api/tickets.js), [настройка режимов](#режимы-лр6) |
 | ЛР7. Каркас ASP.NET Core Web API | [Отчёт и результаты проверки](docs/reports/lab-07.md), [запуск backend](#запуск-backend-лр7) |
 | ЛР8. REST API обращений | [Отчёт и результаты проверки](docs/reports/lab-08.md), [коллекция Postman](docs/api-collection/tickets.postman_collection.json) |
+| ЛР9. PostgreSQL и SQL | [Отчёт и результаты проверки](docs/reports/lab-09.md), [схема, данные и запросы](db/), [порядок запуска](#postgresql-лр9) |
 
 ## Граница проекта
 
@@ -101,4 +102,19 @@ dotnet run
 
 Обращения ЛР8 хранятся в памяти сервера. После перезапуска список пуст. Проверка REST выполняется через Postman или Swagger.
 
-Материалы курса: [ЛР1](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/01/method.md), [ЛР2](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/02/method.md), [ЛР3](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/03/method.md), [ЛР4](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/04/method.md), [ЛР5](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/05/method.md), [ЛР6](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/06/method.md), [ЛР7](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/07/method.md), [ЛР8](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/08/method.md).
+## PostgreSQL ЛР9
+
+Запустите локальный PostgreSQL и выполните команды из корня репозитория. Вместо `postgres` можно указать свою роль с правом создавать базы. PostgreSQL запросит пароль, если это требуется настройками подключения.
+
+```bash
+createdb -U postgres --encoding=UTF8 --template=template0 supportdesk_lab09
+psql -X -U postgres -d supportdesk_lab09 -v ON_ERROR_STOP=1 -f db/schema.sql
+psql -X -U postgres -d supportdesk_lab09 -v ON_ERROR_STOP=1 -f db/seed.sql
+psql -X -U postgres -d supportdesk_lab09 -v ON_ERROR_STOP=1 -f db/queries.sql
+```
+
+Файл [schema.sql](db/schema.sql) создаёт таблицы `categories`, `users` и `tickets`. В таблице обращений `category_id` ссылается на справочник категорий. Файл [seed.sql](db/seed.sql) добавляет пять учебных обращений со всеми четырьмя статусами. Файл [queries.sql](db/queries.sql) показывает новые обращения, журнал с названиями категорий и подсчёт по статусам.
+
+Для повторной проверки с чистого листа используйте новое имя базы, например `supportdesk_lab09_repeat`, во всех четырёх командах. Для повтора выборок по уже загруженным данным достаточно запустить `queries.sql`. PostgreSQL хранит строки между перезапусками. REST API предыдущей работы запускается со своим хранилищем в памяти.
+
+Материалы курса: [ЛР1](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/01/method.md), [ЛР2](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/02/method.md), [ЛР3](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/03/method.md), [ЛР4](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/04/method.md), [ЛР5](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/05/method.md), [ЛР6](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/06/method.md), [ЛР7](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/07/method.md), [ЛР8](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/08/method.md), [ЛР9](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/09/method.md).
