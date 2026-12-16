@@ -5,3 +5,5 @@ dist/
 .env
 **/bin/
 **/obj/
+*.dump
+db/dumps/

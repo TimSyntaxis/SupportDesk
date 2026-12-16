@@ -1,9 +1,10 @@
 <script setup>
 import { nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { getCategories } from '../api/catalog.js'
+import { useMock } from '../api/http.js'
 import { forgetSession, session } from '../api/session.js'
 import { createTicket } from '../api/tickets.js'
-import { categories } from '../categories.js'
 import { validateTicket } from '../ticketValidation.js'
 
 const router = useRouter()
@@ -14,8 +15,31 @@ const submitError = ref('')
 const needsLogin = ref(false)
 const isSubmitting = ref(false)
 const titleInput = ref(null)
+const categories = ref([])
+const loadingCategories = ref(true)
+const categoriesError = ref('')
 
-onMounted(() => titleInput.value?.focus())
+async function loadCategories() {
+  loadingCategories.value = true
+  categoriesError.value = ''
+  try {
+    categories.value = await getCategories()
+    if (!categories.value.length) categoriesError.value = 'В справочнике пока нет категорий.'
+  } catch (error) {
+    if (error.status === 401) {
+      forgetSession()
+      needsLogin.value = true
+    }
+    categoriesError.value = error.message
+  } finally {
+    loadingCategories.value = false
+  }
+}
+
+onMounted(() => {
+  titleInput.value?.focus()
+  loadCategories()
+})
 
 async function focusFirstError(formElement) {
   const field = Object.keys(errors.value)[0]
@@ -26,7 +50,7 @@ async function focusFirstError(formElement) {
 }
 
 async function submitTicket(event) {
-  if (isSubmitting.value) return
+  if (isSubmitting.value || !categories.value.length) return
 
   const formElement = event.currentTarget
   const body = {
@@ -35,7 +59,7 @@ async function submitTicket(event) {
     description: form.value.description.trim(),
   }
   submitError.value = ''
-  errors.value = validateTicket(body)
+  errors.value = validateTicket(body, categories.value)
   if (Object.keys(errors.value).length) {
     await focusFirstError(formElement)
     return
@@ -43,9 +67,9 @@ async function submitTicket(event) {
 
   isSubmitting.value = true
   try {
-    await createTicket(body)
+    const created = await createTicket(body)
     form.value = { ...emptyForm }
-    await router.push('/')
+    await router.push(useMock ? '/' : `/tickets/${created.id}`)
   } catch (error) {
     if (error.status === 401) {
       forgetSession()
@@ -93,16 +117,20 @@ async function submitTicket(event) {
           v-model.number="form.categoryId"
           name="categoryId"
           required
-          :disabled="isSubmitting"
+          :disabled="isSubmitting || !categories.length"
           :aria-invalid="Boolean(errors.categoryId)"
           :aria-describedby="errors.categoryId ? 'category-error' : undefined"
         >
-          <option :value="0" disabled>Выберите категорию</option>
+          <option :value="0" disabled>{{ loadingCategories ? 'Загрузка категорий…' : 'Выберите категорию' }}</option>
           <option v-for="category in categories" :key="category.id" :value="category.id">
             {{ category.name }}
           </option>
         </select>
         <p v-if="errors.categoryId" id="category-error" class="field-error">{{ errors.categoryId }}</p>
+        <div v-if="categoriesError" class="field-error">
+          <p role="alert">{{ categoriesError }}</p>
+          <button v-if="!needsLogin" type="button" class="button secondary" @click="loadCategories">Обновить категории</button>
+        </div>
       </div>
 
       <div class="field">
@@ -122,7 +150,7 @@ async function submitTicket(event) {
       </div>
 
       <div class="form-actions">
-        <button class="button primary" type="submit" :disabled="isSubmitting">
+        <button class="button primary" type="submit" :disabled="isSubmitting || !categories.length">
           {{ isSubmitting ? 'Создаём…' : 'Создать' }}
         </button>
         <RouterLink class="button secondary" to="/">К списку</RouterLink>

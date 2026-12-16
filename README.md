@@ -26,10 +26,60 @@
 | ЛР9. PostgreSQL и SQL | [Отчёт и результаты проверки](docs/reports/lab-09.md), [схема, данные и запросы](db/), [порядок запуска](#postgresql-лр9) |
 | ЛР10. EF Core и хранение обращений | [Отчёт и проверка перезапуска](docs/reports/lab-10.md), [миграция](backend/Migrations/), [порядок запуска](#ef-core-и-postgresql-лр10) |
 | ЛР11. Вход и права | [Отчёт и результаты проверки](docs/reports/lab-11.md), [матрица ролей](docs/role-matrix.md), [настройка входа](#вход-и-права-лр11) |
+| ЛР12. Сквозная сборка | [Отчёт](docs/reports/lab-12.md), [приёмка](docs/acceptance-check.md), [известные ограничения](docs/known-defects.md), [запуск стенда](#запуск-стенда-лр12) |
 
 ## Граница проекта
 
-Диспетчер регистрирует обращения и назначает специалистов. Специалисты ведут назначенные им обращения и отмечают первый ответ. Руководитель сравнивает заданные варианты смен на одном учебном потоке по SLA и плановому фонду рабочего времени. Архитектура и контракт описывают полную систему.
+Диспетчер регистрирует обращения и назначает специалистов. Специалисты ведут назначенные им обращения и отмечают первый ответ. По проекту руководитель сравнивает варианты смен по SLA и плановому фонду рабочего времени. [Состояние функций стенда](docs/known-defects.md)
+
+## Запуск стенда ЛР12
+
+Понадобятся .NET 8 SDK, Node.js 22.12 или новее в поддерживаемой LTS-ветке и локальный PostgreSQL. Стенд проверен с .NET SDK 8.0.400, Node.js 22.20.0, PostgreSQL 13.16, EF Core 8.0.22, провайдером Npgsql 8.0.11, Vue 3.5.46 и Vite 8.4.0. Версии пакетов зафиксированы в проекте и `package-lock.json`.
+
+| Узел | Адрес в учебном режиме |
+|---|---|
+| Vue | `http://localhost:5173` |
+| ASP.NET Core | `http://localhost:5000` |
+| PostgreSQL | `localhost:5432` в примере. Используйте порт своего PostgreSQL. |
+
+### PostgreSQL и backend
+
+Запустите PostgreSQL и выполните из корня репозитория. Подставьте имя своей роли и локальный пароль. База `supportdesk_lab12` нужна пустой, миграция сама создаст таблицы и учебные справочники.
+
+```powershell
+createdb -h localhost -p 5432 -U postgres --encoding=UTF8 --template=template0 supportdesk_lab12
+cd backend
+dotnet restore
+dotnet tool restore
+dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=supportdesk_lab12;Username=postgres;Password=ВАШ_ПАРОЛЬ"
+dotnet ef database update
+```
+
+В той же папке задайте свои пароли для четырёх учётных записей по [инструкции ЛР11](#вход-и-права-лр11). Затем инициализируйте хэши и запустите API.
+
+```powershell
+dotnet run -- --seed-lab-users
+dotnet run
+```
+
+Проверьте [GET /health](http://localhost:5000/health) или [Swagger](http://localhost:5000/swagger).
+
+### Frontend
+
+Откройте второй терминал в корне репозитория.
+
+```powershell
+cd frontend
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+npm ci
+npm run dev
+```
+
+Для ЛР12 в `frontend/.env` нужны `VITE_USE_MOCK=false` и `VITE_API_BASE_URL=http://localhost:5000`. После изменения файла перезапустите Vite. В браузере используйте [http://localhost:5173/login](http://localhost:5173/login). API разрешает CORS с этого origin и принимает cookie. Для двух адресов используйте имя `localhost`, чтобы браузер передавал cookie сессии. Если меняете порт Vue, согласуйте новый origin с настройкой `Cors__FrontendOrigin`. [CORS в ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/cors?view=aspnetcore-8.0)
+
+### Демонстрация
+
+Войдите как `dispatcher.lab`, создайте обращение через форму, назначьте `specialist.lab` («Специалист первой линии») в карточке. Войдите под этим специалистом и нажмите «Взять в работу». Карточка покажет номер, числовой ID и статус. Сверьте ID и номер с ответами API в Network и выборкой PostgreSQL, затем перезапустите API и откройте ту же карточку. Для отрицательной проверки используйте `oncall.lab`. [Пошаговая приёмка](docs/acceptance-check.md) · [Известные ограничения](docs/known-defects.md)
 
 ## Запуск клиента
 
@@ -46,7 +96,8 @@ npm run dev
 | Экран | Что проверить |
 |---|---|
 | Журнал, `/` | Видны номер, заголовок, категория с числовым ID и статус. Четыре учебные строки показывают все статусы курса. |
-| Создание, `/new` | Фокус на заголовке. У формы поля `title`, `categoryId` и `description`. После успешной отправки открывается журнал с новым обращением `SUP-…`. Если поле заполнено неверно, рядом появляется ошибка. |
+| Создание, `/new` | Фокус на заголовке. У формы поля `title`, `categoryId` и `description`. В режиме API после создания открывается карточка. В mock открывается журнал. При ошибке появляется подсказка рядом с полем. |
+| Карточка, `/tickets/{id}` | В режиме API видны ID, номер, статус и исполнитель. Действия доступны по роли и статусу обращения. |
 | Вход, `/login` | В mock форма показывает режим демонстрации. С подключённым API форма проверяет логин и пароль. |
 
 В режиме mock новые записи хранятся в памяти до перезагрузки. В режиме API доступ к журналу и форме создания зависит от роли вошедшего пользователя. [Матрица ролей](docs/role-matrix.md)
@@ -57,7 +108,7 @@ npm run dev
 
 ## Режимы ЛР6
 
-При обычном запуске используется mock. Чтобы изменить режим, скопируйте [frontend/.env.example](frontend/.env.example) в `frontend/.env`. После изменения настроек перезапустите Vite.
+Без `frontend/.env` используется mock. Шаблон [frontend/.env.example](frontend/.env.example) включает реальный API для стенда ЛР12. После изменения настроек перезапустите Vite.
 
 | Настройки | Результат |
 |---|---|
@@ -65,7 +116,7 @@ npm run dev
 | `VITE_MOCK_SCENARIO=empty` | Журнал начинает с пустого списка. Можно создать первое обращение. |
 | `VITE_MOCK_SCENARIO=force400` | Учебный ответ `400` при создании. Введённые поля остаются в форме. |
 | `VITE_MOCK_SCENARIO=force500` | Учебный ответ `500` при загрузке списка и создании. |
-| `VITE_USE_MOCK=false` | Vite проксирует запросы `/api` на `VITE_API_BASE_URL` (обычно `http://localhost:5000`). Для работы с журналом войдите через `/login`. |
+| `VITE_USE_MOCK=false` | Браузер отправляет запросы с cookie напрямую на `VITE_API_BASE_URL` (обычно `http://localhost:5000`). Для работы с журналом войдите через `/login`. |
 
 ## Запуск backend ЛР7
 
@@ -154,7 +205,7 @@ dotnet run
 
 Для одноразовой настройки через окружение доступны `LabPasswords__Dispatcher`, `LabPasswords__Specialist`, `LabPasswords__OnCall` и `LabPasswords__Supervisor`. Обычному запуску API достаточно строки подключения к базе.
 
-В `frontend/.env` задайте `VITE_USE_MOCK=false` и `VITE_API_BASE_URL=http://localhost:5000`. Запустите Vite и откройте [страницу входа](http://localhost:5173/login). Диспетчер сможет создать обращение через форму, специалист увидит назначенные ему записи, руководитель увидит весь журнал. При использовании сборки Vue направьте `/api` на ASP.NET Core через тот же HTTPS-адрес, с которого раздаётся клиент.
+В `frontend/.env` задайте `VITE_USE_MOCK=false` и `VITE_API_BASE_URL=http://localhost:5000`. Запустите Vite и откройте [страницу входа](http://localhost:5173/login). Диспетчер сможет создать обращение через форму, специалист увидит назначенные ему записи, руководитель увидит весь журнал. При публикации Vue и API на одном HTTPS-адресе соберите клиент с пустым `VITE_API_BASE_URL` и направьте `/api` на ASP.NET Core.
 
 [Матрица ролей](docs/role-matrix.md) · [Проверка запросов и Vue](docs/reports/lab-11.md) · [Методичка ЛР11](https://github.com/martitrofan/ris-web-labs-2026/blob/main/docs/labs/11/method.md)
 

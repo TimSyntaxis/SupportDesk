@@ -14,9 +14,21 @@ using SupportDesk.Api.Services;
 var seedLabUsers = args is ["--seed-lab-users"];
 var builder = WebApplication.CreateBuilder(seedLabUsers ? [] : args);
 var cookieSecurity = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+var frontendOrigin = builder.Configuration["Cors:FrontendOrigin"];
 
 builder.Services.AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()))
     .AddJsonOptions(options => options.JsonSerializerOptions.NumberHandling = JsonNumberHandling.Strict);
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+{
+    if (!string.IsNullOrWhiteSpace(frontendOrigin))
+    {
+        policy.WithOrigins(frontendOrigin)
+            .WithMethods("GET", "POST", "PATCH", "PUT", "DELETE")
+            .WithHeaders("Content-Type", "X-CSRF-TOKEN")
+            .WithExposedHeaders("Location")
+            .AllowCredentials();
+    }
+}));
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "X-CSRF-TOKEN";
@@ -89,6 +101,8 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseRouting();
+app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

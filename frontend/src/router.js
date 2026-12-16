@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import TicketList from './pages/TicketList.vue'
 import TicketCreate from './pages/TicketCreate.vue'
+import TicketDetails from './pages/TicketDetails.vue'
 import Login from './pages/Login.vue'
 import NotFound from './pages/NotFound.vue'
 import { useMock } from './api/http.js'
@@ -11,12 +12,14 @@ const router = createRouter({
   routes: [
     { path: '/', component: TicketList, meta: { requiresSession: true } },
     { path: '/new', component: TicketCreate, meta: { requiresSession: true, requiresDispatcher: true } },
+    { path: '/tickets/:id([0-9]+)', name: 'ticket', component: TicketDetails, props: true, meta: { requiresSession: true } },
     { path: '/login', component: Login },
     { path: '/:pathMatch(.*)*', component: NotFound },
   ],
 })
 
 router.beforeEach(async (to) => {
+  if (useMock && to.name === 'ticket') return '/'
   if (useMock || (!to.meta.requiresSession && to.path !== '/login')) return
 
   await restoreSession().catch(() => {})

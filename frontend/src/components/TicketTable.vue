@@ -1,18 +1,14 @@
 <script setup>
-import { categories } from '../categories.js'
+import { computed } from 'vue'
+import { useMock } from '../api/http.js'
+import { statusLabels } from '../ticketStatus.js'
 
-defineProps({
+const props = defineProps({
   items: { type: Array, required: true },
+  categories: { type: Array, required: true },
 })
 
-const statusLabels = {
-  New: 'Новое',
-  InProgress: 'В работе',
-  Closed: 'Закрыто',
-  Cancelled: 'Отменено',
-}
-
-const categoryNames = new Map(categories.map(({ id, name }) => [id, name]))
+const categoryNames = computed(() => new Map(props.categories.map(({ id, name }) => [id, name])))
 </script>
 
 <template>
@@ -27,7 +23,10 @@ const categoryNames = new Map(categories.map(({ id, name }) => [id, name]))
     </thead>
     <tbody>
       <tr v-for="item in items" :key="item.id">
-        <th scope="row" class="request-number">{{ item.number }}</th>
+        <th scope="row" class="request-number">
+          <span v-if="useMock">{{ item.number }}</span>
+          <RouterLink v-else :to="`/tickets/${item.id}`">{{ item.number }}</RouterLink>
+        </th>
         <td>
           {{ item.title }}
           <details v-if="item.description" class="ticket-description">
