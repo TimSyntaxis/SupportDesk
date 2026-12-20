@@ -1,0 +1,13 @@
+{
+  "ConnectionStrings": {
+    "Default": "Host=localhost;Port=5432;Database=supportdesk_lab13;Username=postgres;Password=YOUR_LOCAL_PASSWORD"
+  },
+  "Cors": {
+    "FrontendOrigin": "http://localhost:5173"
+  },
+  "Logging": {
+    "LogLevel": {
+      "Microsoft.AspNetCore.Hosting.Diagnostics": "Information"
+    }
+  }
+}

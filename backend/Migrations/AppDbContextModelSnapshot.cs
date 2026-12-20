@@ -34,7 +34,8 @@ namespace SupportDesk.Api.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
                         .HasColumnName("name");
 
                     b.HasKey("Id")
@@ -67,6 +68,64 @@ namespace SupportDesk.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SupportDesk.Api.Models.Role", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("code");
+
+                    b.HasKey("Code")
+                        .HasName("roles_pkey");
+
+                    b.ToTable("roles", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "Dispatcher"
+                        },
+                        new
+                        {
+                            Code = "SupportSpecialist"
+                        },
+                        new
+                        {
+                            Code = "Supervisor"
+                        });
+                });
+
+            modelBuilder.Entity("SupportDesk.Api.Models.Status", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("code");
+
+                    b.HasKey("Code")
+                        .HasName("statuses_pkey");
+
+                    b.ToTable("statuses", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "New"
+                        },
+                        new
+                        {
+                            Code = "InProgress"
+                        },
+                        new
+                        {
+                            Code = "Closed"
+                        },
+                        new
+                        {
+                            Code = "Cancelled"
+                        });
+                });
+
             modelBuilder.Entity("SupportDesk.Api.Models.Ticket", b =>
                 {
                     b.Property<int>("Id")
@@ -96,7 +155,8 @@ namespace SupportDesk.Api.Migrations
 
                     b.Property<string>("Description")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
                         .HasColumnName("description");
 
                     b.Property<DateTimeOffset?>("FirstResponseAt")
@@ -105,26 +165,30 @@ namespace SupportDesk.Api.Migrations
 
                     b.Property<string>("Number")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
                         .HasColumnName("number");
 
                     b.Property<string>("Priority")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
                         .HasDefaultValue("Normal")
                         .HasColumnName("priority");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
                         .HasDefaultValue("New")
                         .HasColumnName("status");
 
                     b.Property<string>("Title")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
                         .HasColumnName("title");
 
                     b.HasKey("Id")
@@ -154,8 +218,6 @@ namespace SupportDesk.Api.Migrations
 
                             t.HasCheckConstraint("tickets_priority_check", "priority IN ('Normal', 'Urgent')");
 
-                            t.HasCheckConstraint("tickets_status_check", "status IN ('New', 'InProgress', 'Closed', 'Cancelled')");
-
                             t.HasCheckConstraint("tickets_title_length_check", "char_length(btrim(title)) BETWEEN 5 AND 80");
                         });
                 });
@@ -172,21 +234,25 @@ namespace SupportDesk.Api.Migrations
 
                     b.Property<string>("DisplayName")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
                         .HasColumnName("display_name");
 
                     b.Property<string>("Login")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
                         .HasColumnName("login");
 
                     b.Property<string>("PasswordHash")
-                        .HasColumnType("text")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
                         .HasColumnName("password_hash");
 
                     b.Property<string>("Role")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
                         .HasColumnName("role");
 
                     b.HasKey("Id")
@@ -199,8 +265,6 @@ namespace SupportDesk.Api.Migrations
                     b.ToTable("users", null, t =>
                         {
                             t.HasCheckConstraint("users_id_check", "id > 0");
-
-                            t.HasCheckConstraint("users_role_check", "role IN ('Dispatcher', 'SupportSpecialist', 'Supervisor')");
                         });
 
                     b.HasData(
@@ -255,6 +319,23 @@ namespace SupportDesk.Api.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("tickets_created_by_user_id_fkey");
+
+                    b.HasOne("SupportDesk.Api.Models.Status", null)
+                        .WithMany()
+                        .HasForeignKey("Status")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("tickets_status_fkey");
+                });
+
+            modelBuilder.Entity("SupportDesk.Api.Models.User", b =>
+                {
+                    b.HasOne("SupportDesk.Api.Models.Role", null)
+                        .WithMany()
+                        .HasForeignKey("Role")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("users_role_fkey");
                 });
 #pragma warning restore 612, 618
         }

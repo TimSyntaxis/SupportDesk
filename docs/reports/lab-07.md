@@ -13,9 +13,9 @@
 | Файл или папка | Назначение |
 |---|---|
 | [backend.csproj](../../backend/backend.csproj) | Проект ASP.NET Core для .NET 8 с пакетом Swashbuckle. |
-| [Program.cs](../../backend/Program.cs) | Подключает контроллеры, сервис приложения и Swagger для среды Development. |
+| [Program.cs](../../backend/Program.cs) | Регистрирует `GET /health` через `MapGet`, подключает контроллеры, сервис приложения и Swagger для среды Development. |
 | [Properties/launchSettings.json](../../backend/Properties/launchSettings.json) | Профиль `http` задаёт адрес `http://localhost:5000` и среду `Development`. |
-| [Controllers/SystemController.cs](../../backend/Controllers/SystemController.cs) | Обрабатывает запросы `GET /health` и `GET /info`. |
+| [Controllers/SystemController.cs](../../backend/Controllers/SystemController.cs) | Обрабатывает запрос `GET /info`. |
 | [Services](../../backend/Services) | Сервис сведений о приложении читает текущую среду исполнения. |
 | [Models/ApplicationInfo.cs](../../backend/Models/ApplicationInfo.cs) | Определяет поля ответа `name`, `environment` и `stage`. |
 | [Data](../../backend/Data) | Папка для слоя доступа к данным в следующих работах. |
@@ -33,6 +33,14 @@ dotnet run
 ```
 
 Для проверки доступны [Swagger](http://localhost:5000/swagger), [GET /health](http://localhost:5000/health) и [GET /info](http://localhost:5000/info).
+
+Проверка из отдельного терминала Windows после запуска API:
+
+```powershell
+curl.exe -i http://localhost:5000/health
+```
+
+Ожидаемый результат — `HTTP/1.1 200 OK`, `Content-Type: text/plain` и тело `ok`. В Swagger маршрут `GET /health` также описан с ответом `200` и типом `text/plain`.
 
 ## Проверки
 
@@ -55,7 +63,9 @@ dotnet run
 | В README объяснено назначение проверки живости | Да. |
 | Swagger и прямой запрос к `/health` проверены отдельно | Да. |
 
-На этом этапе обращения остаются в памяти Vue-клиента. При перезагрузке страницы возвращается исходный набор mock-данных.
+20.12.2026 после регистрации маршрута через `MapGet` проверены прямой запрос на порту 5000 и наличие `GET /health` с ответом `200` и типом `text/plain` в документе Swagger.
+
+На этапе ЛР7 обращения оставались в памяти Vue-клиента. В текущей версии обращения хранятся в PostgreSQL.
 
 ## Вопросы к защите
 

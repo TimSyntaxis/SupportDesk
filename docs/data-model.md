@@ -7,6 +7,8 @@
 | Ticket | Обращение (`Ticket`) |
 | Site | Категория обращения (`Category`) |
 | User | Пользователь системы (`User`) |
+| Role | Роль пользователя (`Role`) |
+| Status | Статус обращения (`Status`) |
 
 ## Обращения
 
@@ -15,6 +17,8 @@ erDiagram
     CATEGORY ||--o{ TICKET : "группирует"
     USER ||--o{ TICKET : "создаёт"
     USER o|--o{ TICKET : "назначен на"
+    ROLE ||--o{ USER : "определяет права"
+    STATUS ||--o{ TICKET : "определяет состояние"
     TICKET {
         int id PK
         string number UK
@@ -22,7 +26,7 @@ erDiagram
         string description
         int categoryId FK
         string priority
-        string status
+        string status FK
         int createdByUserId FK
         int assigneeUserId FK
         timestamp createdAt
@@ -36,24 +40,32 @@ erDiagram
         int id PK
         string login UK
         string displayName
-        string role
+        string role FK
         string passwordHash
+    }
+    ROLE {
+        string code PK
+    }
+    STATUS {
+        string code PK
     }
 ```
 
-Связи 1:N: у категории может быть много обращений, один диспетчер может создать много обращений, одного специалиста можно назначить на много обращений. Каждое обращение имеет ровно одну категорию и одного автора. У нового обращения исполнитель может отсутствовать.
+Связи 1:N: у категории может быть много обращений, один диспетчер может создать много обращений, одного специалиста можно назначить на много обращений. Каждое обращение имеет ровно одну категорию, одного автора и один статус. У нового обращения исполнитель может отсутствовать. Каждый пользователь имеет одну роль из справочника.
 
 | Таблица | Поля и ограничения |
 |---|---|
-| `categories` | `id` — положительный PK, `name` — уникальное название |
-| `users` | `id` — положительный PK, `login` — уникальный логин, `display_name` — отображаемое имя, `role` — `Dispatcher`, `SupportSpecialist` или `Supervisor`, `password_hash` — хеш |
-| `tickets` | `id` — положительный PK, `number` — уникальный номер, `title` — 5–80 символов, `description` — 10–500 символов, `category_id` — FK на `categories`, `created_by_user_id` — FK на `users`, `assignee_user_id` — необязательный FK на `users`, `priority` — `Normal` (по умолчанию) или `Urgent`, `status` — `New`, `InProgress`, `Closed`, `Cancelled`, `created_at` и необязательное `first_response_at` — `timestamptz` |
+| `categories` | `id` — положительный PK, `name varchar(150)` — уникальное название |
+| `roles` | `code varchar(32)` — PK, `Dispatcher`, `SupportSpecialist`, `Supervisor` |
+| `statuses` | `code varchar(16)` — PK, `New`, `InProgress`, `Closed`, `Cancelled` |
+| `users` | `id` — положительный PK, `login varchar(100)` — уникальный логин, `display_name varchar(150)` — отображаемое имя, `role varchar(32)` — FK на `roles.code`, `password_hash varchar(256)` — хеш |
+| `tickets` | `id` — положительный PK, `number varchar(32)` — уникальный номер, `title varchar(80)` — 5–80 символов, `description varchar(500)` — 10–500 символов, `category_id` — FK на `categories`, `created_by_user_id` — FK на `users`, `assignee_user_id` — необязательный FK на `users`, `priority varchar(16)` — `Normal` (по умолчанию) или `Urgent`, `status varchar(16)` — FK на `statuses.code`, `created_at` и необязательное `first_response_at` — `timestamptz` |
 
 `id` используется в ссылках и запросах. Сервер формирует `number` из года регистрации (UTC) и идентификатора с минимальной шириной четыре цифры, например `SUP-2026-0018`. Сервер проверяет роли автора и исполнителя, допустимость переходов и наличие первого ответа при закрытии. Время первого ответа не может предшествовать времени регистрации.
 
-Схема ЛР9 реализует эти три таблицы. В начальных учебных записях `users.password_hash` остаётся `NULL` до настройки авторизации. [SQL-схема ЛР9](../db/schema.sql)
+Схема ЛР9 реализует эти пять таблиц. В начальных учебных записях `users.password_hash` остаётся `NULL` до настройки авторизации. [SQL-схема ЛР9](../db/schema.sql)
 
-**Проверка 3НФ.** Атрибуты обращения описывают конкретную запись и зависят от её ключа. Название категории хранится в `categories.name`, в обращении есть только `category_id`. Имена и роли пользователей хранятся в `users`, а время ожидания первого ответа рассчитывается из двух временных отметок. Изменение имени категории или специалиста требует изменения одной строки справочника.
+**Проверка 3НФ.** Атрибуты обращения описывают конкретную запись и зависят от её ключа. Название категории хранится в `categories.name`, в обращении есть только `category_id`. Допустимые роли и статусы хранятся в отдельных справочниках, пользователи и обращения ссылаются на их ключи. Имена пользователей хранятся в `users`, а время ожидания первого ответа рассчитывается из двух временных отметок. Изменение имени категории или специалиста требует изменения одной строки справочника.
 
 ## Планирование смен
 

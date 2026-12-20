@@ -1,5 +1,11 @@
 BEGIN;
 
+INSERT INTO roles (code)
+VALUES ('Dispatcher'), ('SupportSpecialist'), ('Supervisor');
+
+INSERT INTO statuses (code)
+VALUES ('New'), ('InProgress'), ('Closed'), ('Cancelled');
+
 INSERT INTO categories (id, name)
 VALUES
     (1, 'Ошибка в приложении'),

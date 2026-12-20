@@ -18,6 +18,7 @@ var frontendOrigin = builder.Configuration["Cors:FrontendOrigin"];
 
 builder.Services.AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()))
     .AddJsonOptions(options => options.JsonSerializerOptions.NumberHandling = JsonNumberHandling.Strict);
+builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 {
     if (!string.IsNullOrWhiteSpace(frontendOrigin))
@@ -106,5 +107,7 @@ app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+app.MapGet("/health", () => Results.Text("ok", "text/plain"))
+    .Produces<string>(StatusCodes.Status200OK, "text/plain");
 app.MapControllers();
 app.Run();
