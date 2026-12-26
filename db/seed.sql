@@ -12,13 +12,17 @@ VALUES
     (2, 'Проблема с доступом'),
     (3, 'Консультация');
 
--- Хеши для входа задаются при настройке авторизации.
-INSERT INTO users (id, login, display_name, role)
+-- Только для локальной демонстрации. Хэши ASP.NET Identity V3, пароли см. в README (ЛР11).
+INSERT INTO users (id, login, display_name, role, password_hash)
 VALUES
-    (2, 'dispatcher.lab', 'Учебный диспетчер', 'Dispatcher'),
-    (5, 'specialist.lab', 'Специалист первой линии', 'SupportSpecialist'),
-    (6, 'oncall.lab', 'Дежурный специалист', 'SupportSpecialist'),
-    (7, 'supervisor.lab', 'Руководитель поддержки', 'Supervisor');
+    (2, 'dispatcher.lab', 'Учебный диспетчер', 'Dispatcher',
+     'AQAAAAIAAYagAAAAELl4GgDOXqzEfuIaPpMwJmLH6o0sXF6mzBs0PSeXBF5w0CqTEE8nG8YAX50PRklZrQ=='),
+    (5, 'specialist.lab', 'Специалист первой линии', 'SupportSpecialist',
+     'AQAAAAIAAYagAAAAEDHEQBb6zjIBMnxxl+/L5q2I8Kfzte5zrWX53YKH+jHxx1jbA6bBkAFlWhu5fC/cpQ=='),
+    (6, 'oncall.lab', 'Дежурный специалист', 'SupportSpecialist',
+     'AQAAAAIAAYagAAAAEPYjrbNvMDA5YIhrSWxb2+ksxdsean4vOm60ynfb/6E6jwfLSeqVdznD2P6vN2yxxw=='),
+    (7, 'supervisor.lab', 'Руководитель поддержки', 'Supervisor',
+     'AQAAAAIAAYagAAAAEB02SpA0CmVYdj6nDqrUmFyqVKQD1LUpTRgmRxW3LFWltCS2Mx0gVyb8MmhA2xai5A==');
 
 INSERT INTO tickets (
     id, number, title, description, category_id, priority, status,
